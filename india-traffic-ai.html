@@ -1,0 +1,1597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VAAHAN — Indian Urban Traffic Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@300;400;500;600&family=Unbounded:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root {
+  --ink:#0a0c10;--ink2:#0f1318;--ink3:#151b23;--ink4:#1c2530;--ink5:#232e3c;
+  --wire:#2a3648;--wire2:#344459;
+  --amber:#f5a623;--amber2:#ffc95c;--amber3:#ffedaa;
+  --teal:#00d4b4;--teal2:#00ffdb;
+  --red:#ff4060;--red2:#ff6b82;
+  --blue:#3b82f6;--blue2:#60a5fa;
+  --green:#22c55e;--green2:#4ade80;
+  --white:#e8f0f8;--white2:#b0c4d8;--white3:#6b8099;--white4:#3a4f66;
+  --font-display:'Unbounded',sans-serif;
+  --font-body:'Space Grotesk',sans-serif;
+  --font-mono:'IBM Plex Mono',monospace;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;background:var(--ink);color:var(--white);font-family:var(--font-body);font-size:14px;overflow:hidden;}
+::-webkit-scrollbar{width:3px;height:3px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--wire);border-radius:2px;}
+
+/* GRID BACKGROUND */
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:linear-gradient(var(--wire) 1px,transparent 1px),linear-gradient(90deg,var(--wire) 1px,transparent 1px);
+  background-size:48px 48px;
+  opacity:.18;pointer-events:none;z-index:0;
+}
+
+/* TOP CHROME */
+#chrome{
+  position:fixed;top:0;left:0;right:0;height:58px;z-index:100;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;
+  background:rgba(10,12,16,.96);
+  border-bottom:1px solid var(--wire);
+  backdrop-filter:blur(20px);
+}
+.brand{display:flex;align-items:center;gap:12px;}
+.brand-mark{
+  width:36px;height:36px;border-radius:8px;
+  background:linear-gradient(135deg,var(--amber),var(--red));
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-display);font-size:.75rem;font-weight:800;color:#000;
+  letter-spacing:-.5px;
+}
+.brand-text{font-family:var(--font-display);font-size:.8rem;font-weight:700;letter-spacing:3px;color:var(--amber);}
+.brand-sub{font-family:var(--font-mono);font-size:.5rem;color:var(--white3);letter-spacing:2px;margin-top:1px;}
+.chrome-nav{display:flex;gap:2px;}
+.nav-item{
+  display:flex;align-items:center;gap:7px;padding:7px 14px;
+  border-radius:6px;cursor:pointer;
+  font-family:var(--font-body);font-size:.78rem;font-weight:500;
+  color:var(--white3);border:1px solid transparent;transition:all .18s;
+}
+.nav-item:hover{color:var(--white);background:var(--ink3);}
+.nav-item.active{color:var(--amber);background:rgba(245,166,35,.08);border-color:rgba(245,166,35,.2);}
+.nav-dot{width:6px;height:6px;border-radius:50%;}
+.chrome-right{display:flex;align-items:center;gap:10px;}
+.status-badge{
+  display:flex;align-items:center;gap:6px;padding:5px 12px;
+  background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.2);
+  border-radius:20px;font-family:var(--font-mono);font-size:.62rem;color:var(--green);
+}
+.pulse{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 1.5s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(34,197,94,.4);}50%{opacity:.6;box-shadow:0 0 0 4px rgba(34,197,94,0);}}
+.city-select{
+  background:var(--ink3);border:1px solid var(--wire);color:var(--white);
+  border-radius:6px;padding:6px 12px;font-family:var(--font-mono);font-size:.7rem;
+  outline:none;cursor:pointer;
+}
+.city-select:focus{border-color:var(--amber);}
+.clock{font-family:var(--font-mono);font-size:.72rem;color:var(--white3);padding:5px 10px;background:var(--ink3);border:1px solid var(--wire);border-radius:6px;}
+
+/* MAIN LAYOUT */
+#app{position:relative;z-index:1;padding-top:58px;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+.panels{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+.panel{display:none;flex:1;overflow:hidden;}
+.panel.active{display:flex;}
+
+/* ══ PANEL 1: OVERVIEW DASHBOARD ══ */
+#p-overview{flex-direction:column;overflow-y:auto;padding:16px 20px;gap:14px;}
+
+/* Stat row */
+.stat-row{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;flex-shrink:0;}
+.stat-card{
+  background:var(--ink2);border:1px solid var(--wire);border-radius:10px;
+  padding:13px 14px;position:relative;overflow:hidden;
+}
+.stat-card::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.stat-card.amber::after{background:linear-gradient(90deg,transparent,var(--amber),transparent);}
+.stat-card.teal::after{background:linear-gradient(90deg,transparent,var(--teal),transparent);}
+.stat-card.red::after{background:linear-gradient(90deg,transparent,var(--red),transparent);}
+.stat-card.blue::after{background:linear-gradient(90deg,transparent,var(--blue),transparent);}
+.stat-card.green::after{background:linear-gradient(90deg,transparent,var(--green),transparent);}
+.stat-card.white::after{background:linear-gradient(90deg,transparent,var(--white2),transparent);}
+.stat-lbl{font-family:var(--font-mono);font-size:.55rem;letter-spacing:2px;text-transform:uppercase;color:var(--white3);margin-bottom:7px;}
+.stat-val{font-family:var(--font-display);font-size:1.4rem;font-weight:700;line-height:1;}
+.stat-sub{font-family:var(--font-mono);font-size:.57rem;color:var(--white3);margin-top:5px;}
+.stat-trend{position:absolute;top:12px;right:12px;font-size:.65rem;font-family:var(--font-mono);}
+.trend-up{color:var(--red);}
+.trend-dn{color:var(--green);}
+
+/* Main grid */
+.main-grid{display:grid;grid-template-columns:1fr 340px;gap:14px;flex:1;min-height:0;}
+.left-col{display:flex;flex-direction:column;gap:14px;min-height:0;}
+.right-col{display:flex;flex-direction:column;gap:14px;min-height:0;}
+
+/* Cards */
+.card{background:var(--ink2);border:1px solid var(--wire);border-radius:10px;overflow:hidden;}
+.card-head{padding:11px 15px;border-bottom:1px solid var(--wire);display:flex;align-items:center;justify-content:space-between;}
+.card-title{font-family:var(--font-mono);font-size:.63rem;letter-spacing:2px;text-transform:uppercase;color:var(--white2);display:flex;align-items:center;gap:8px;}
+.card-title::before{content:'';width:3px;height:12px;border-radius:2px;}
+.ct-amber::before{background:var(--amber);box-shadow:0 0 8px var(--amber);}
+.ct-teal::before{background:var(--teal);box-shadow:0 0 8px var(--teal);}
+.ct-red::before{background:var(--red);box-shadow:0 0 8px var(--red);}
+.ct-blue::before{background:var(--blue);box-shadow:0 0 8px var(--blue);}
+.ct-green::before{background:var(--green);box-shadow:0 0 8px var(--green);}
+.card-body{padding:14px;}
+.badge{font-family:var(--font-mono);font-size:.58rem;padding:3px 9px;border-radius:4px;}
+.badge-amber{background:rgba(245,166,35,.1);color:var(--amber);border:1px solid rgba(245,166,35,.2);}
+.badge-teal{background:rgba(0,212,180,.1);color:var(--teal);border:1px solid rgba(0,212,180,.2);}
+.badge-red{background:rgba(255,64,96,.1);color:var(--red);border:1px solid rgba(255,64,96,.2);}
+.badge-green{background:rgba(34,197,94,.1);color:var(--green);border:1px solid rgba(34,197,94,.2);}
+
+/* Road network canvas */
+#network-canvas{width:100%;border-radius:6px;display:block;}
+
+/* Congestion bars */
+.cong-item{display:flex;align-items:center;gap:10px;margin-bottom:9px;}
+.cong-road{font-family:var(--font-mono);font-size:.63rem;color:var(--white2);width:130px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cong-bar-wrap{flex:1;height:6px;background:var(--ink4);border-radius:3px;overflow:hidden;}
+.cong-bar{height:100%;border-radius:3px;transition:width 1s ease;}
+.cong-pct{font-family:var(--font-mono);font-size:.62rem;width:36px;text-align:right;flex-shrink:0;}
+
+/* Vehicle composition */
+.veh-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.veh-card{text-align:center;padding:10px 6px;background:var(--ink3);border:1px solid var(--wire);border-radius:8px;}
+.veh-icon{font-size:1.2rem;margin-bottom:4px;}
+.veh-pct{font-family:var(--font-display);font-size:.95rem;font-weight:700;}
+.veh-lbl{font-family:var(--font-mono);font-size:.53rem;color:var(--white3);margin-top:2px;}
+
+/* ══ PANEL 2: PREDICTION ══ */
+#p-prediction{flex-direction:row;overflow:hidden;}
+.pred-left{width:240px;flex-shrink:0;background:var(--ink2);border-right:1px solid var(--wire);display:flex;flex-direction:column;overflow-y:auto;}
+.pred-center{flex:1;display:flex;flex-direction:column;overflow:hidden;padding:16px;gap:14px;}
+.pred-right{width:260px;flex-shrink:0;background:var(--ink2);border-left:1px solid var(--wire);display:flex;flex-direction:column;overflow-y:auto;}
+.pred-section{padding:13px 14px;border-bottom:1px solid var(--wire);}
+.pred-section-title{font-family:var(--font-mono);font-size:.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--white3);margin-bottom:10px;}
+.horizon-btns{display:flex;flex-direction:column;gap:5px;}
+.horizon-btn{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--ink3);border:1px solid var(--wire);border-radius:7px;cursor:pointer;transition:all .15s;width:100%;}
+.horizon-btn:hover{border-color:var(--wire2);}
+.horizon-btn.active{background:rgba(245,166,35,.08);border-color:rgba(245,166,35,.3);}
+.hb-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.hb-label{font-family:var(--font-body);font-size:.78rem;font-weight:500;flex:1;text-align:left;color:var(--white);}
+.hb-time{font-family:var(--font-mono);font-size:.6rem;color:var(--white3);}
+.algo-tag{font-family:var(--font-mono);font-size:.58rem;padding:2px 7px;border-radius:3px;margin-bottom:5px;display:inline-block;}
+.model-list{display:flex;flex-direction:column;gap:5px;}
+.model-item{display:flex;align-items:center;justify-content:space-between;padding:7px 9px;background:var(--ink3);border:1px solid var(--wire);border-radius:6px;cursor:pointer;transition:all .15s;}
+.model-item:hover{border-color:var(--wire2);}
+.model-item.active{border-color:rgba(0,212,180,.3);background:rgba(0,212,180,.06);}
+.model-name{font-size:.76rem;font-weight:600;}
+.model-acc{font-family:var(--font-mono);font-size:.62rem;color:var(--teal);}
+.acc-bar{height:3px;background:var(--ink4);border-radius:2px;margin-top:5px;overflow:hidden;}
+.acc-fill{height:100%;background:var(--teal);border-radius:2px;transition:width 1s ease;}
+.pred-chart-wrap{flex:1;position:relative;min-height:0;}
+.metrics-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.metric-box{padding:11px 12px;background:var(--ink3);border:1px solid var(--wire);border-radius:8px;text-align:center;}
+.metric-val{font-family:var(--font-display);font-size:1.15rem;font-weight:700;}
+.metric-lbl{font-family:var(--font-mono);font-size:.53rem;color:var(--white3);margin-top:3px;letter-spacing:1px;}
+.alert-box{display:flex;gap:9px;padding:9px 11px;border-radius:8px;font-size:.78rem;line-height:1.6;margin-bottom:7px;}
+.alert-warn{background:rgba(245,166,35,.06);border:1px solid rgba(245,166,35,.15);color:#c4862a;}
+.alert-crit{background:rgba(255,64,96,.06);border:1px solid rgba(255,64,96,.15);color:#c44060;}
+.alert-ok{background:rgba(34,197,94,.06);border:1px solid rgba(34,197,94,.15);color:#1a9a49;}
+.hotspot-item{display:flex;align-items:center;gap:9px;padding:8px 10px;background:var(--ink3);border:1px solid var(--wire);border-radius:7px;margin-bottom:6px;cursor:pointer;transition:all .15s;}
+.hotspot-item:hover{border-color:var(--wire2);}
+.hs-rank{font-family:var(--font-display);font-size:1rem;font-weight:700;width:22px;flex-shrink:0;}
+.hs-name{font-size:.78rem;font-weight:600;flex:1;}
+.hs-delay{font-family:var(--font-mono);font-size:.65rem;}
+
+/* ══ PANEL 3: SIMULATION ══ */
+#p-simulation{flex-direction:column;overflow:hidden;}
+.sim-toolbar{
+  flex-shrink:0;padding:10px 20px;background:var(--ink2);border-bottom:1px solid var(--wire);
+  display:flex;align-items:center;gap:12px;
+}
+.sim-btn{
+  display:flex;align-items:center;gap:6px;padding:7px 16px;border-radius:6px;
+  font-family:var(--font-body);font-size:.8rem;font-weight:600;cursor:pointer;border:none;transition:all .18s;
+}
+.sb-primary{background:var(--amber);color:#000;}
+.sb-primary:hover{background:var(--amber2);transform:translateY(-1px);box-shadow:0 4px 16px rgba(245,166,35,.3);}
+.sb-secondary{background:var(--ink3);color:var(--white2);border:1px solid var(--wire);}
+.sb-secondary:hover{border-color:var(--wire2);color:var(--white);}
+.sb-danger{background:rgba(255,64,96,.12);color:var(--red);border:1px solid rgba(255,64,96,.25);}
+.sb-danger:hover{background:rgba(255,64,96,.2);}
+.sim-speed{display:flex;align-items:center;gap:8px;margin-left:auto;}
+.speed-lbl{font-family:var(--font-mono);font-size:.62rem;color:var(--white3);}
+.speed-btns{display:flex;gap:4px;}
+.spd-btn{padding:4px 10px;background:var(--ink3);border:1px solid var(--wire);border-radius:4px;font-family:var(--font-mono);font-size:.65rem;color:var(--white3);cursor:pointer;transition:all .15s;}
+.spd-btn:hover{border-color:var(--wire2);color:var(--white);}
+.spd-btn.active{background:rgba(245,166,35,.1);border-color:rgba(245,166,35,.3);color:var(--amber);}
+.sim-step{font-family:var(--font-mono);font-size:.65rem;color:var(--white3);}
+
+.sim-body{flex:1;display:grid;grid-template-columns:1fr 280px;overflow:hidden;}
+.sim-canvas-wrap{position:relative;overflow:hidden;}
+#sim-canvas{display:block;width:100%;height:100%;}
+.sim-legend{
+  position:absolute;bottom:16px;left:16px;
+  background:rgba(10,12,16,.88);border:1px solid var(--wire);border-radius:8px;
+  padding:10px 13px;backdrop-filter:blur(12px);
+}
+.legend-row{display:flex;align-items:center;gap:7px;margin-bottom:4px;}
+.legend-row:last-child{margin-bottom:0;}
+.leg-line{width:22px;height:3px;border-radius:2px;flex-shrink:0;}
+.leg-txt{font-family:var(--font-mono);font-size:.6rem;color:var(--white2);}
+
+.sim-panel{background:var(--ink2);border-left:1px solid var(--wire);display:flex;flex-direction:column;overflow-y:auto;}
+.sim-sec{padding:12px 14px;border-bottom:1px solid var(--wire);}
+.sim-sec-title{font-family:var(--font-mono);font-size:.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--white3);margin-bottom:9px;}
+.range-row{margin-bottom:10px;}
+.range-lbl{display:flex;justify-content:space-between;margin-bottom:4px;}
+.range-key{font-family:var(--font-mono);font-size:.62rem;color:var(--white2);}
+.range-val{font-family:var(--font-mono);font-size:.62rem;color:var(--amber);}
+input[type=range]{width:100%;-webkit-appearance:none;height:3px;background:var(--ink4);border-radius:2px;cursor:pointer;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--amber);border:2px solid var(--ink);box-shadow:0 0 8px rgba(245,166,35,.4);}
+.veh-type-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.vt-btn{padding:6px;text-align:center;border-radius:6px;cursor:pointer;border:1px solid var(--wire);background:var(--ink3);font-family:var(--font-mono);font-size:.62rem;color:var(--white3);transition:all .15s;}
+.vt-btn:hover{border-color:var(--wire2);}
+.vt-btn.active{background:rgba(245,166,35,.08);border-color:rgba(245,166,35,.3);color:var(--amber);}
+.flow-stat{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid rgba(42,54,72,.5);}
+.flow-stat:last-child{border:none;}
+.flow-key{font-family:var(--font-mono);font-size:.63rem;color:var(--white3);}
+.flow-val{font-family:var(--font-mono);font-size:.72rem;font-weight:500;color:var(--amber);}
+
+/* ══ PANEL 4: SIGNAL OPTIMIZER ══ */
+#p-optimizer{flex-direction:row;overflow:hidden;}
+.opt-left{width:220px;flex-shrink:0;background:var(--ink2);border-right:1px solid var(--wire);overflow-y:auto;display:flex;flex-direction:column;}
+.opt-center{flex:1;padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;}
+.opt-right{width:240px;flex-shrink:0;background:var(--ink2);border-left:1px solid var(--wire);overflow-y:auto;}
+
+.junc-list-item{
+  display:flex;align-items:center;gap:9px;padding:9px 12px;
+  border-bottom:1px solid var(--wire);cursor:pointer;transition:all .15s;
+}
+.junc-list-item:hover{background:var(--ink3);}
+.junc-list-item.active{background:rgba(245,166,35,.06);border-left:2px solid var(--amber);}
+.jl-id{font-family:var(--font-mono);font-size:.62rem;color:var(--amber);width:28px;flex-shrink:0;}
+.jl-name{font-size:.78rem;font-weight:500;flex:1;}
+.jl-cong{font-family:var(--font-mono);font-size:.62rem;}
+
+/* Signal display */
+.signal-cross{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.sig-arm{padding:12px;text-align:center;border-radius:8px;border:1px solid var(--wire);background:var(--ink3);transition:all .4s;}
+.sig-arm.green-phase{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.3);}
+.sig-arm.red-phase{background:rgba(255,64,96,.05);border-color:rgba(255,64,96,.2);}
+.sig-light{width:20px;height:20px;border-radius:50%;margin:0 auto 5px;transition:all .4s;}
+.sig-arm.green-phase .sig-light{background:var(--green);box-shadow:0 0 20px var(--green);}
+.sig-arm.red-phase .sig-light{background:var(--red);box-shadow:0 0 8px rgba(255,64,96,.3);}
+.sig-dir-label{font-family:var(--font-mono);font-size:.6rem;color:var(--white3);}
+.sig-timing{font-family:var(--font-display);font-size:1.1rem;font-weight:700;color:var(--amber);}
+
+/* Timing table */
+.timing-table{width:100%;border-collapse:collapse;}
+.timing-table th{font-family:var(--font-mono);font-size:.57rem;letter-spacing:1.5px;color:var(--white4);text-transform:uppercase;padding:5px 8px;text-align:left;border-bottom:1px solid var(--wire);}
+.timing-table td{padding:9px 8px;border-bottom:1px solid rgba(42,54,72,.4);font-family:var(--font-mono);font-size:.74rem;}
+.timing-table tr:last-child td{border:none;}
+td.dir{color:var(--white2);}td.cur{color:var(--red2);}td.opt{color:var(--teal);}td.pos{color:var(--green);}td.neg{color:var(--red);}
+
+/* Algorithm selector */
+.algo-list{display:flex;flex-direction:column;gap:5px;}
+.algo-item{padding:9px 11px;background:var(--ink3);border:1px solid var(--wire);border-radius:7px;cursor:pointer;transition:all .15s;}
+.algo-item:hover{border-color:var(--wire2);}
+.algo-item.active{background:rgba(0,212,180,.06);border-color:rgba(0,212,180,.3);}
+.algo-name{font-size:.78rem;font-weight:600;margin-bottom:3px;}
+.algo-desc{font-family:var(--font-mono);font-size:.58rem;color:var(--white3);line-height:1.5;}
+
+/* Result bars */
+.result-compare{display:flex;flex-direction:column;gap:8px;}
+.rc-item{display:flex;align-items:center;gap:10px;}
+.rc-lbl{font-family:var(--font-mono);font-size:.6rem;color:var(--white3);width:80px;flex-shrink:0;}
+.rc-bars{flex:1;display:flex;flex-direction:column;gap:3px;}
+.rc-bar-wrap{display:flex;align-items:center;gap:6px;}
+.rc-bar{height:8px;border-radius:4px;transition:width .8s ease;}
+.rc-num{font-family:var(--font-mono);font-size:.6rem;width:30px;flex-shrink:0;}
+.rc-bar-lbl{font-family:var(--font-mono);font-size:.55rem;color:var(--white3);}
+
+/* ══ MISC UTILITIES ══ */
+.section-divider{height:1px;background:linear-gradient(to right,transparent,var(--wire),transparent);margin:4px 0;}
+.run-btn{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  padding:10px 20px;background:linear-gradient(135deg,var(--amber),#e09020);
+  border:none;border-radius:8px;color:#000;font-family:var(--font-display);
+  font-size:.78rem;font-weight:700;letter-spacing:1px;cursor:pointer;transition:all .2s;width:100%;margin-top:10px;
+}
+.run-btn:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(245,166,35,.35);}
+.info-box{padding:10px 12px;border-radius:7px;font-family:var(--font-mono);font-size:.64rem;line-height:1.7;margin-bottom:8px;}
+.info-amber{background:rgba(245,166,35,.06);border:1px solid rgba(245,166,35,.15);color:#c4902a;}
+.info-teal{background:rgba(0,212,180,.05);border:1px solid rgba(0,212,180,.12);color:#00a895;}
+
+/* Fancy number counter */
+.counter{animation:countUp .8s ease both;}
+@keyframes countUp{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+</style>
+</head>
+<body>
+
+<!-- TOP CHROME -->
+<div id="chrome">
+  <div class="brand">
+    <div class="brand-mark">V</div>
+    <div>
+      <div class="brand-text">VAAHAN AI</div>
+      <div class="brand-sub">INDIAN URBAN TRAFFIC INTELLIGENCE</div>
+    </div>
+  </div>
+  <nav class="chrome-nav">
+    <div class="nav-item active" data-panel="overview"><span class="nav-dot" style="background:#f5a623"></span>Dashboard</div>
+    <div class="nav-item" data-panel="prediction"><span class="nav-dot" style="background:#00d4b4"></span>Flow Prediction</div>
+    <div class="nav-item" data-panel="simulation"><span class="nav-dot" style="background:#3b82f6"></span>Network Simulation</div>
+    <div class="nav-item" data-panel="optimizer"><span class="nav-dot" style="background:#22c55e"></span>Signal Optimizer</div>
+  </nav>
+  <div class="chrome-right">
+    <select class="city-select" id="city-sel" onchange="changeCity()">
+      <option value="bengaluru">📍 Bengaluru</option>
+      <option value="delhi">📍 Delhi NCR</option>
+      <option value="mumbai">📍 Mumbai</option>
+      <option value="kolkata">📍 Kolkata</option>
+      <option value="hyderabad">📍 Hyderabad</option>
+      <option value="pune">📍 Pune</option>
+    </select>
+    <div class="status-badge"><div class="pulse"></div>LIVE</div>
+    <div class="clock" id="clock">00:00:00</div>
+  </div>
+</div>
+
+<div id="app">
+<div class="panels">
+
+<!-- ═══════════════════════════════════════
+  PANEL 1: OVERVIEW DASHBOARD
+═══════════════════════════════════════ -->
+<div id="p-overview" class="panel active">
+  <!-- Stats -->
+  <div class="stat-row">
+    <div class="stat-card amber">
+      <div class="stat-lbl">Avg Congestion</div>
+      <div class="stat-val" id="s-cong" style="color:var(--amber)">--</div>
+      <div class="stat-sub">City-wide index</div>
+      <div class="stat-trend trend-up" id="s-cong-trend">↑ 2.3%</div>
+    </div>
+    <div class="stat-card teal">
+      <div class="stat-lbl">Vehicles/Hour</div>
+      <div class="stat-val" id="s-flow" style="color:var(--teal)">--</div>
+      <div class="stat-sub">Network flow rate</div>
+      <div class="stat-trend trend-dn">↓ 1.1%</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-lbl">Active Incidents</div>
+      <div class="stat-val" id="s-inc" style="color:var(--red)">--</div>
+      <div class="stat-sub">Reported events</div>
+      <div class="stat-trend trend-up" id="s-inc-trend"></div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-lbl">Avg Speed</div>
+      <div class="stat-val" id="s-speed" style="color:var(--blue)">--</div>
+      <div class="stat-sub">km/h network avg</div>
+      <div class="stat-trend trend-dn">↓ 3.2%</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-lbl">Signals Active</div>
+      <div class="stat-val" id="s-signals" style="color:var(--green)">--</div>
+      <div class="stat-sub">Adaptive control</div>
+      <div class="stat-trend trend-up">↑ 12</div>
+    </div>
+    <div class="stat-card white">
+      <div class="stat-lbl">Economic Loss</div>
+      <div class="stat-val" id="s-loss" style="color:var(--white)">--</div>
+      <div class="stat-sub">₹ crore/day (city)</div>
+      <div class="stat-trend trend-up">↑ 0.8%</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="left-col">
+      <!-- Road network -->
+      <div class="card" style="flex:1">
+        <div class="card-head">
+          <div class="card-title ct-amber">Road Network — Live Traffic State</div>
+          <div style="display:flex;gap:7px;">
+            <span class="badge badge-amber" id="network-city-badge">Bengaluru</span>
+            <span class="badge badge-teal">14 nodes • 25 edges</span>
+          </div>
+        </div>
+        <canvas id="network-canvas" height="280"></canvas>
+      </div>
+
+      <!-- Congestion by road type -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title ct-amber">Congestion by Corridor</div>
+          <span class="badge badge-amber" id="hour-badge">Hour: 08:00</span>
+        </div>
+        <div class="card-body">
+          <div id="cong-bars"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="right-col">
+      <!-- Vehicle composition -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title ct-teal">Vehicle Mix — Indian Context</div>
+        </div>
+        <div class="card-body">
+          <div class="veh-grid" id="veh-mix"></div>
+          <div class="info-amber" style="margin-top:10px;font-size:.58rem;">
+            🔍 Two-wheelers dominate Indian urban traffic (47%). Models trained on Western data miss this — leading to 31.5% accuracy loss.
+          </div>
+        </div>
+      </div>
+
+      <!-- Economic impact -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title ct-red">Economic Impact</div>
+        </div>
+        <div class="card-body">
+          <canvas id="econ-chart" height="120"></canvas>
+        </div>
+      </div>
+
+      <!-- Live alerts -->
+      <div class="card" style="flex:1">
+        <div class="card-head">
+          <div class="card-title ct-red">Live Alerts</div>
+          <span class="badge badge-amber" id="alert-count-badge">0 alerts</span>
+        </div>
+        <div class="card-body" id="live-alerts" style="overflow-y:auto;max-height:180px;"></div>
+      </div>
+
+      <!-- Data sources -->
+      <div class="card">
+        <div class="card-head"><div class="card-title ct-teal">Data Sources</div></div>
+        <div class="card-body" style="font-family:var(--font-mono);font-size:.62rem;line-height:1.9;color:var(--white2);">
+          📷 <b>UVH-26</b> (IISc) — 26,646 images, 14 vehicle classes<br>
+          🗺️ <b>OpenStreetMap</b> — Road geometry & signals<br>
+          🤖 <b>TrafficFlowGAN</b> — Synthetic data generation<br>
+          📊 <b>City Data Portals</b> — Real-time sensor feeds<br>
+          🚌 <b>GTFS</b> — Public transit integration
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+  PANEL 2: FLOW PREDICTION
+═══════════════════════════════════════ -->
+<div id="p-prediction" class="panel">
+  <div class="pred-left">
+    <div class="pred-section">
+      <div class="pred-section-title">Forecast Horizon</div>
+      <div class="horizon-btns">
+        <div class="horizon-btn active" data-horizon="15" onclick="setHorizon(15,this)">
+          <div class="hb-dot" style="background:var(--teal)"></div>
+          <span class="hb-label">15 min</span>
+          <span class="hb-time">Short</span>
+        </div>
+        <div class="horizon-btn" data-horizon="30" onclick="setHorizon(30,this)">
+          <div class="hb-dot" style="background:var(--amber)"></div>
+          <span class="hb-label">30 min</span>
+          <span class="hb-time">Medium</span>
+        </div>
+        <div class="horizon-btn" data-horizon="60" onclick="setHorizon(60,this)">
+          <div class="hb-dot" style="background:var(--red)"></div>
+          <span class="hb-label">60 min</span>
+          <span class="hb-time">Long</span>
+        </div>
+      </div>
+    </div>
+    <div class="pred-section">
+      <div class="pred-section-title">AI Models</div>
+      <div class="model-list" id="model-list">
+        <div class="model-item active" onclick="selectModel('LSTM',this)">
+          <div>
+            <div class="model-name">LSTM</div>
+            <div style="font-family:var(--font-mono);font-size:.57rem;color:var(--white3)">Long Short-Term Memory</div>
+            <div class="acc-bar"><div class="acc-fill" style="width:87%"></div></div>
+          </div>
+          <div class="model-acc">87.3%</div>
+        </div>
+        <div class="model-item" onclick="selectModel('MGCN',this)">
+          <div>
+            <div class="model-name">MGCN</div>
+            <div style="font-family:var(--font-mono);font-size:.57rem;color:var(--white3)">Multi-Graph Conv Net</div>
+            <div class="acc-bar"><div class="acc-fill" style="width:91%"></div></div>
+          </div>
+          <div class="model-acc">91.5%</div>
+        </div>
+        <div class="model-item" onclick="selectModel('CNN-LSTM',this)">
+          <div>
+            <div class="model-name">CNN-LSTM</div>
+            <div style="font-family:var(--font-mono);font-size:.57rem;color:var(--white3)">Hybrid GA-Optimized</div>
+            <div class="acc-bar"><div class="acc-fill" style="width:94%"></div></div>
+          </div>
+          <div class="model-acc">94.2%</div>
+        </div>
+        <div class="model-item" onclick="selectModel('Transformer',this)">
+          <div>
+            <div class="model-name">Transformer</div>
+            <div style="font-family:var(--font-mono);font-size:.57rem;color:var(--white3)">Attention-Based</div>
+            <div class="acc-bar"><div class="acc-fill" style="width:92%"></div></div>
+          </div>
+          <div class="model-acc">92.8%</div>
+        </div>
+        <div class="model-item" onclick="selectModel('ConvLSTM',this)">
+          <div>
+            <div class="model-name">ConvLSTM</div>
+            <div style="font-family:var(--font-mono);font-size:.57rem;color:var(--white3)">Spatio-Temporal</div>
+            <div class="acc-bar"><div class="acc-fill" style="width:89%"></div></div>
+          </div>
+          <div class="model-acc">89.7%</div>
+        </div>
+      </div>
+    </div>
+    <div class="pred-section">
+      <div class="pred-section-title">Location</div>
+      <select style="width:100%;background:var(--ink3);border:1px solid var(--wire);color:var(--white);border-radius:6px;padding:8px 10px;font-family:var(--font-mono);font-size:.7rem;outline:none;cursor:pointer;" id="pred-location-sel" onchange="rerunPrediction()">
+        <option>MG Road Junction</option>
+        <option>Silk Board</option>
+        <option>Hebbal Flyover</option>
+        <option>Outer Ring Road</option>
+        <option>KR Puram Bridge</option>
+        <option>Marathahalli Bridge</option>
+      </select>
+      <button class="run-btn" onclick="rerunPrediction()">▶ Run Prediction</button>
+    </div>
+  </div>
+
+  <div class="pred-center">
+    <div class="card" style="flex:1;">
+      <div class="card-head">
+        <div class="card-title ct-teal">Traffic Flow Forecast — <span id="pred-model-label">LSTM</span></div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <span style="font-family:var(--font-mono);font-size:.6rem;color:var(--teal)">● Predicted</span>
+          <span style="font-family:var(--font-mono);font-size:.6rem;color:var(--white3)">● Historical</span>
+          <span style="font-family:var(--font-mono);font-size:.6rem;color:rgba(245,166,35,.7)">▓ Confidence</span>
+          <span class="badge badge-teal" id="horizon-badge">15 min ahead</span>
+        </div>
+      </div>
+      <div style="padding:14px;flex:1;position:relative;">
+        <canvas id="pred-chart" height="200"></canvas>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+      <div class="card">
+        <div class="card-head"><div class="card-title ct-amber">Speed–Density Diagram</div></div>
+        <div style="padding:12px"><canvas id="fd-chart" height="150"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title ct-blue">Prediction Accuracy</div></div>
+        <div class="card-body">
+          <div class="metrics-grid">
+            <div class="metric-box"><div class="metric-val" style="color:var(--teal)" id="m-mape">--</div><div class="metric-lbl">MAPE %</div></div>
+            <div class="metric-box"><div class="metric-val" style="color:var(--amber)" id="m-rmse">--</div><div class="metric-lbl">RMSE</div></div>
+            <div class="metric-box"><div class="metric-val" style="color:var(--green)" id="m-r2">--</div><div class="metric-lbl">R² Score</div></div>
+            <div class="metric-box"><div class="metric-val" style="color:var(--blue)" id="m-mae">--</div><div class="metric-lbl">MAE</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pred-right">
+    <div class="pred-section">
+      <div class="pred-section-title">Congestion Hotspots</div>
+      <div id="hotspot-list"></div>
+    </div>
+    <div class="pred-section">
+      <div class="pred-section-title">Predictive Alerts</div>
+      <div id="pred-alerts"></div>
+    </div>
+    <div class="pred-section">
+      <div class="pred-section-title">Physics Model</div>
+      <div class="info-teal">
+        Fundamental Diagram integration: Flow = Speed × Density. LWR wave theory detects shockwave propagation 15-20 min before visible congestion.
+      </div>
+      <canvas id="wave-chart" height="120" style="margin-top:10px"></canvas>
+    </div>
+    <div class="pred-section" style="border:none">
+      <div class="pred-section-title">Indian Context Gains</div>
+      <div class="info-amber">India-specific training data (UVH-26 / IISc) improves detection accuracy by <b>31.5%</b> vs Western models. Two-wheeler filtering behavior requires dedicated model branches.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+  PANEL 3: NETWORK SIMULATION
+═══════════════════════════════════════ -->
+<div id="p-simulation" class="panel">
+  <div class="sim-toolbar">
+    <button class="sim-btn sb-primary" id="sim-run-btn" onclick="toggleSim()">▶ Run Simulation</button>
+    <button class="sim-btn sb-secondary" onclick="resetSim()">↺ Reset</button>
+    <button class="sim-btn sb-secondary" onclick="addIncident()">⚠ Add Incident</button>
+    <button class="sim-btn sb-danger" onclick="clearIncidents()">✕ Clear Incidents</button>
+    <div class="sim-speed">
+      <span class="speed-lbl">SPEED:</span>
+      <div class="speed-btns">
+        <div class="spd-btn active" onclick="setSpeed(1,this)">1×</div>
+        <div class="spd-btn" onclick="setSpeed(2,this)">2×</div>
+        <div class="spd-btn" onclick="setSpeed(5,this)">5×</div>
+        <div class="spd-btn" onclick="setSpeed(10,this)">10×</div>
+      </div>
+    </div>
+    <span class="sim-step">Step: <span id="sim-step-num" style="color:var(--amber)">0</span></span>
+    <span class="sim-step" style="margin-left:4px">T: <span id="sim-time-label" style="color:var(--teal)">00:00</span></span>
+  </div>
+  <div class="sim-body">
+    <div class="sim-canvas-wrap">
+      <canvas id="sim-canvas"></canvas>
+      <div class="sim-legend">
+        <div class="legend-row"><div class="leg-line" style="background:#22c55e"></div><span class="leg-txt">Free Flow &lt;25%</span></div>
+        <div class="legend-row"><div class="leg-line" style="background:#ffc95c"></div><span class="leg-txt">Moderate 25-64%</span></div>
+        <div class="legend-row"><div class="leg-line" style="background:#ff6b82"></div><span class="leg-txt">Heavy 65-79%</span></div>
+        <div class="legend-row"><div class="leg-line" style="background:#ff4060"></div><span class="leg-txt">Severe ≥80%</span></div>
+        <div class="legend-row"><div class="leg-line" style="background:#fff;border-top:2px dashed #f5a623"></div><span class="leg-txt">⚠ Incident</span></div>
+      </div>
+    </div>
+    <div class="sim-panel">
+      <div class="sim-sec">
+        <div class="sim-sec-title">Traffic Demand</div>
+        <div class="range-row">
+          <div class="range-lbl"><span class="range-key">Flow Rate</span><span class="range-val" id="rval-flow">1200 veh/hr</span></div>
+          <input type="range" id="r-flow" min="200" max="3000" value="1200" oninput="updateSimParam('flow',this.value)">
+        </div>
+        <div class="range-row">
+          <div class="range-lbl"><span class="range-key">Truck %</span><span class="range-val" id="rval-truck">8%</span></div>
+          <input type="range" id="r-truck" min="0" max="40" value="8" oninput="updateSimParam('truck',this.value)">
+        </div>
+        <div class="range-row">
+          <div class="range-lbl"><span class="range-key">2-Wheeler %</span><span class="range-val" id="rval-2w">47%</span></div>
+          <input type="range" id="r-2w" min="10" max="80" value="47" oninput="updateSimParam('2w',this.value)">
+        </div>
+        <div class="range-row">
+          <div class="range-lbl"><span class="range-key">Lane Discipline</span><span class="range-val" id="rval-ld">30%</span></div>
+          <input type="range" id="r-ld" min="0" max="100" value="30" oninput="updateSimParam('ld',this.value)">
+        </div>
+      </div>
+      <div class="sim-sec">
+        <div class="sim-sec-title">Active Vehicle Types</div>
+        <div class="veh-type-grid">
+          <div class="vt-btn active" onclick="toggleVType(this,'2w')">🛵 2-Wheeler</div>
+          <div class="vt-btn active" onclick="toggleVType(this,'auto')">🛺 Auto</div>
+          <div class="vt-btn active" onclick="toggleVType(this,'car')">🚗 Car</div>
+          <div class="vt-btn active" onclick="toggleVType(this,'bus')">🚌 Bus</div>
+          <div class="vt-btn active" onclick="toggleVType(this,'truck')">🚛 Truck</div>
+          <div class="vt-btn" onclick="toggleVType(this,'bicycle')">🚲 Bicycle</div>
+        </div>
+      </div>
+      <div class="sim-sec">
+        <div class="sim-sec-title">Braess Paradox Monitor</div>
+        <div class="info-amber" style="margin-bottom:8px;font-size:.6rem">Adding capacity on one road can increase system-wide delay. Monitor here.</div>
+        <div class="flow-stat"><span class="flow-key">Network Delay</span><span class="flow-val" id="fs-delay">--</span></div>
+        <div class="flow-stat"><span class="flow-key">Throughput</span><span class="flow-val" id="fs-tp">--</span></div>
+        <div class="flow-stat"><span class="flow-key">Avg Queue</span><span class="flow-val" id="fs-queue">--</span></div>
+        <div class="flow-stat"><span class="flow-key">Spillback events</span><span class="flow-val" id="fs-spill">--</span></div>
+      </div>
+      <div class="sim-sec" style="border:none">
+        <div class="sim-sec-title">Simulation Model</div>
+        <div class="algo-list">
+          <div class="algo-item active" onclick="selectSimModel('mesoscopic',this)">
+            <div class="algo-name">Mesoscopic</div>
+            <div class="algo-desc">Aggregated flow. Ideal for city-level analysis. Lower compute.</div>
+          </div>
+          <div class="algo-item" onclick="selectSimModel('microscopic',this)">
+            <div class="algo-name">Microscopic (SUMO)</div>
+            <div class="algo-desc">Individual vehicles. Car-following models. Lane changes.</div>
+          </div>
+          <div class="algo-item" onclick="selectSimModel('gpu',this)">
+            <div class="algo-name">MOSS (GPU-accelerated)</div>
+            <div class="algo-desc">Large-scale. Generative OD matrices. Millions of agents.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+  PANEL 4: SIGNAL OPTIMIZER
+═══════════════════════════════════════ -->
+<div id="p-optimizer" class="panel">
+  <div class="opt-left">
+    <div style="padding:11px 14px;border-bottom:1px solid var(--wire);font-family:var(--font-mono);font-size:.6rem;letter-spacing:2px;color:var(--white3);text-transform:uppercase">
+      Junctions
+    </div>
+    <div id="junc-list"></div>
+  </div>
+  <div class="opt-center">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title ct-green">Signal Timing — <span id="opt-junc-name">Select Junction</span></div>
+        <div style="display:flex;gap:6px">
+          <span class="badge badge-amber" id="opt-state-badge">Undersaturated</span>
+          <span class="badge badge-teal" id="opt-cycle-badge">Cycle: --s</span>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="signal-cross" id="signal-cross">
+          <div class="sig-arm red-phase" id="sig-N"><div class="sig-light"></div><div class="sig-dir-label">NORTH</div><div class="sig-timing" id="st-N">--s</div></div>
+          <div class="sig-arm red-phase" id="sig-E"><div class="sig-light"></div><div class="sig-dir-label">EAST</div><div class="sig-timing" id="st-E">--s</div></div>
+          <div class="sig-arm red-phase" id="sig-S"><div class="sig-light"></div><div class="sig-dir-label">SOUTH</div><div class="sig-timing" id="st-S">--s</div></div>
+          <div class="sig-arm red-phase" id="sig-W"><div class="sig-light"></div><div class="sig-dir-label">WEST</div><div class="sig-timing" id="st-W">--s</div></div>
+        </div>
+        <button class="sim-btn sb-primary" style="width:auto;margin-right:8px" id="sig-sim-btn" onclick="toggleSigSim()">▶ Simulate</button>
+        <button class="sim-btn sb-secondary" onclick="runOptimization()">⚙ Re-Optimize</button>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+      <div class="card">
+        <div class="card-head"><div class="card-title ct-green">Phase Timing Table</div></div>
+        <div class="card-body">
+          <table class="timing-table">
+            <thead><tr><th>Direction</th><th>Current</th><th>Optimal</th><th>Δ</th></tr></thead>
+            <tbody id="timing-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title ct-amber">Before vs After</div></div>
+        <div style="padding:12px"><canvas id="opt-compare-chart" height="150"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><div class="card-title ct-teal">Network-Wide Coordination</div></div>
+      <div class="card-body">
+        <div class="result-compare" id="network-results"></div>
+        <div class="info-teal" style="margin-top:10px">
+          🔗 Coordinated green waves prevent bottleneck shifting (Braess Paradox). Multi-junction optimization reduces system delay by 18–34%.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt-right">
+    <div class="pred-section">
+      <div class="pred-section-title">Optimization Algorithm</div>
+      <div class="algo-list">
+        <div class="algo-item active" onclick="selectAlgo('webster',this)">
+          <div class="algo-name" style="color:var(--teal)">Webster's Optimal</div>
+          <div class="algo-desc">Minimizes total delay. Cycle = (1.5L+5)/(1−Y). Best for undersaturated.</div>
+        </div>
+        <div class="algo-item" onclick="selectAlgo('diff-evo',this)">
+          <div class="algo-name">Differential Evolution</div>
+          <div class="algo-desc">Metaheuristic. Handles complex multi-objective spaces. Finds global optima.</div>
+        </div>
+        <div class="algo-item" onclick="selectAlgo('multiperiod',this)">
+          <div class="algo-name">Multi-Period Opt.</div>
+          <div class="algo-desc">Optimizes across multiple signal cycles for changing demand patterns.</div>
+        </div>
+        <div class="algo-item" onclick="selectAlgo('adaptive',this)">
+          <div class="algo-name">Adaptive Control</div>
+          <div class="algo-desc">Real-time adjustment using prediction module. Proactive, not reactive.</div>
+        </div>
+      </div>
+    </div>
+    <div class="pred-section">
+      <div class="pred-section-title">Optimization Results</div>
+      <div class="metrics-grid" id="opt-metrics" style="margin-bottom:10px"></div>
+      <div class="info-amber" id="opt-reco-box">Select a junction to run optimization.</div>
+    </div>
+    <div class="pred-section" style="border:none">
+      <div class="pred-section-title">Traffic State</div>
+      <canvas id="cycle-chart" height="130"></canvas>
+    </div>
+  </div>
+</div>
+
+</div>
+</div>
+
+<script>
+'use strict';
+
+/* ═════════════════════════════════════
+   DATA
+═════════════════════════════════════ */
+const CITIES={
+  bengaluru:{name:'Bengaluru',congestion:64,flow:87400,incidents:7,speed:18,signals:312,loss:4.2,
+    corridors:['MG Road','Outer Ring Rd','NH-44 South','NH-48 North','Hosur Road','Silk Board','Koramangala','Hebbal Flyover'],
+    congPct:[84,76,68,45,88,92,72,61]},
+  delhi:{name:'Delhi NCR',congestion:78,flow:142000,incidents:14,speed:12,signals:890,loss:9.1,
+    corridors:['NH-48','Ring Road','Lal Kuan','Shahdara','ITO Junction','Nehru Place','Gurgaon Exp','Noida Link'],
+    congPct:[91,85,79,73,88,69,56,71]},
+  mumbai:{name:'Mumbai',congestion:72,flow:118000,incidents:11,speed:14,signals:650,loss:7.8,
+    corridors:['Eastern Express','Western Express','LBS Marg','Sion–Panvel','Ghodbunder Rd','NH-48','Thane–Belapur','Sion Flyover'],
+    congPct:[88,82,75,71,65,79,58,83]},
+  kolkata:{name:'Kolkata',congestion:69,flow:94000,incidents:9,speed:15,signals:420,loss:5.3,
+    corridors:['E.M. Bypass','VIP Road','Jessore Rd','Barrackpore Trunk','Park St','Gariahat Rd','Topsia Rd','Diamond Harbour'],
+    congPct:[82,75,71,68,78,65,59,72]},
+  hyderabad:{name:'Hyderabad',congestion:58,flow:76000,incidents:5,speed:22,signals:380,loss:3.8,
+    corridors:['ORR Hyderabad','NH-65','PVNR Expressway','Tank Bund Rd','Kukatpally','Hitech City Rd','Gachibowli','Shamshabad'],
+    congPct:[72,68,64,78,82,75,58,45]},
+  pune:{name:'Pune',congestion:61,flow:68000,incidents:6,speed:20,signals:285,loss:3.1,
+    corridors:['Pune Bypass','Pimpri Rd','MG Road Pune','SB Road','Nagar Road','Solapur Road','Katraj–Dehu','Wakad Bridge'],
+    congPct:[76,70,65,72,68,74,55,62]},
+};
+
+const JUNCTIONS=[
+  {id:'J01',name:'MG Road',vol:{N:420,S:310,E:280,W:350},cycle:120},
+  {id:'J02',name:'Silk Board',vol:{N:580,S:490,E:620,W:540},cycle:150},
+  {id:'J03',name:'Hebbal',vol:{N:380,S:410,E:290,W:320},cycle:110},
+  {id:'J04',name:'Koramangala',vol:{N:290,S:270,E:340,W:310},cycle:100},
+  {id:'J05',name:'KR Puram',vol:{N:510,S:480,E:440,W:500},cycle:140},
+  {id:'J06',name:'Marathahalli',vol:{N:450,S:420,E:480,W:460},cycle:130},
+  {id:'J07',name:'Whitefield',vol:{N:320,S:290,E:310,W:280},cycle:90},
+  {id:'J08',name:'Yeshwantpur',vol:{N:370,S:350,E:330,W:360},cycle:105},
+];
+
+const VEH_MIX=[
+  {icon:'🛵',label:'Two-Wheeler',pct:47,color:'#f5a623'},
+  {icon:'🚗',label:'Car/SUV',pct:28,color:'#3b82f6'},
+  {icon:'🛺',label:'Auto-Rickshaw',pct:11,color:'#00d4b4'},
+  {icon:'🚌',label:'Bus',pct:6,color:'#22c55e'},
+  {icon:'🚛',label:'Truck/LCV',pct:5,color:'#ff4060'},
+  {icon:'🚲',label:'Bicycle/Other',pct:3,color:'#a78bfa'},
+];
+
+/* ═════════════════════════════════════
+   NETWORK GRAPH DATA
+═════════════════════════════════════ */
+const NET_NODES={
+  n1:{x:.12,y:.15,label:'Hebbal'},n2:{x:.35,y:.08,label:'Yelahanka'},
+  n3:{x:.60,y:.12,label:'Kalyan Ngr'},n4:{x:.80,y:.18,label:'Whitefield'},
+  n5:{x:.08,y:.38,label:'Yeshwantpur'},n6:{x:.28,y:.32,label:'Malleswaram'},
+  n7:{x:.50,y:.28,label:'MG Road'},n8:{x:.72,y:.32,label:'Indiranagar'},
+  n9:{x:.90,y:.40,label:'Marathahalli'},n10:{x:.05,y:.60,label:'Rajajinagar'},
+  n11:{x:.25,y:.56,label:'Vijayanagar'},n12:{x:.48,y:.50,label:'Jayanagar'},
+  n13:{x:.70,y:.55,label:'Koramangala'},n14:{x:.88,y:.62,label:'Sarjapur Rd'},
+  n15:{x:.15,y:.78,label:'Banashankari'},n16:{x:.38,y:.76,label:'BTM Layout'},
+  n17:{x:.60,y:.78,label:'Silk Board'},n18:{x:.82,y:.80,label:'Electronic City'},
+};
+
+const NET_EDGES=[
+  {a:'n1',b:'n2',type:'highway'},{a:'n2',b:'n3',type:'highway'},
+  {a:'n3',b:'n4',type:'highway'},{a:'n1',b:'n5',type:'arterial'},
+  {a:'n1',b:'n6',type:'arterial'},{a:'n6',b:'n7',type:'arterial'},
+  {a:'n7',b:'n8',type:'arterial'},{a:'n8',b:'n9',type:'arterial'},
+  {a:'n5',b:'n10',type:'ring'},{a:'n10',b:'n11',type:'ring'},
+  {a:'n11',b:'n12',type:'ring'},{a:'n12',b:'n13',type:'ring'},
+  {a:'n13',b:'n14',type:'ring'},{a:'n2',b:'n6',type:'arterial'},
+  {a:'n3',b:'n7',type:'arterial'},{a:'n4',b:'n8',type:'local'},
+  {a:'n6',b:'n11',type:'local'},{a:'n7',b:'n12',type:'local'},
+  {a:'n8',b:'n13',type:'local'},{a:'n9',b:'n14',type:'local'},
+  {a:'n11',b:'n15',type:'local'},{a:'n12',b:'n16',type:'local'},
+  {a:'n13',b:'n17',type:'local'},{a:'n14',b:'n18',type:'local'},
+  {a:'n15',b:'n16',type:'bypass'},{a:'n16',b:'n17',type:'bypass'},
+  {a:'n17',b:'n18',type:'bypass'},
+];
+
+/* ═════════════════════════════════════
+   STATE
+═════════════════════════════════════ */
+let curCity='bengaluru';
+let simRunning=false, simSpeed=1, simStep=0, simTimer=null;
+let sigSimRunning=false, sigSimTimer=null, sigPhaseIdx=0;
+let curJuncId='J01';
+let curHorizon=15, curModel='LSTM', curAlgo='webster';
+let curEdgeCong={};
+let incidents=new Set();
+let predChart=null, fdChart=null, waveChart=null, econChart=null, optCompareChart=null, cycleChart=null;
+
+function seededRng(seed){const x=Math.sin(seed+1)*10000;return x-Math.floor(x);}
+function congColor(p){if(p<25)return'#22c55e';if(p<45)return'#80ff44';if(p<65)return'#ffc95c';if(p<80)return'#ff6b82';return'#ff4060';}
+
+/* ═════════════════════════════════════
+   CLOCK
+═════════════════════════════════════ */
+function updateClock(){
+  document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+setInterval(updateClock,1000);updateClock();
+
+/* ═════════════════════════════════════
+   PANEL SWITCHING
+═════════════════════════════════════ */
+document.querySelectorAll('.nav-item').forEach(item=>{
+  item.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    item.classList.add('active');
+    const pid='p-'+item.dataset.panel;
+    document.getElementById(pid).classList.add('active');
+    if(item.dataset.panel==='overview')initOverview();
+    if(item.dataset.panel==='prediction')initPrediction();
+    if(item.dataset.panel==='simulation')initSimulation();
+    if(item.dataset.panel==='optimizer')initOptimizer();
+  });
+});
+
+/* ═════════════════════════════════════
+   CITY CHANGE
+═════════════════════════════════════ */
+function changeCity(){
+  curCity=document.getElementById('city-sel').value;
+  initOverview();
+}
+
+/* ═════════════════════════════════════
+   OVERVIEW
+═════════════════════════════════════ */
+function initOverview(){
+  const city=CITIES[curCity];
+  const h=new Date().getHours();
+  const sf=[.3,.2,.15,.1,.15,.4,.8,1,.9,.7,.6,.65,.7,.65,.6,.7,.85,1,.9,.75,.6,.5,.4,.35][h]||.5;
+
+  // Stats
+  animStat('s-cong',Math.round(city.congestion*sf+5)+'%');
+  animStat('s-flow',Math.round(city.flow*sf/1000).toFixed(0)+'K');
+  animStat('s-inc',Math.round(city.incidents*sf));
+  animStat('s-speed',Math.round(city.speed*(1.5-sf)));
+  animStat('s-signals',city.signals);
+  animStat('s-loss','₹'+city.loss.toFixed(1));
+  document.getElementById('hour-badge').textContent='Hour: '+String(h).padStart(2,'0')+':00';
+  document.getElementById('network-city-badge').textContent=city.name;
+
+  // Congestion bars
+  let barsHtml='';
+  city.corridors.forEach((road,i)=>{
+    const pct=Math.max(5,Math.min(99,Math.round(city.congPct[i]*sf+seededRng(i+h*7)*15)));
+    const col=congColor(pct);
+    barsHtml+=`<div class="cong-item">
+      <div class="cong-road">${road}</div>
+      <div class="cong-bar-wrap"><div class="cong-bar" style="width:${pct}%;background:${col}"></div></div>
+      <div class="cong-pct" style="color:${col}">${pct}%</div>
+    </div>`;
+  });
+  document.getElementById('cong-bars').innerHTML=barsHtml;
+
+  // Vehicle mix
+  document.getElementById('veh-mix').innerHTML=VEH_MIX.map(v=>`
+    <div class="veh-card">
+      <div class="veh-icon">${v.icon}</div>
+      <div class="veh-pct" style="color:${v.color}">${v.pct}%</div>
+      <div class="veh-lbl">${v.label}</div>
+    </div>`).join('');
+
+  drawNetwork(h,sf);
+  buildAlerts(sf);
+  initEconChart();
+}
+
+function animStat(id,val){
+  const el=document.getElementById(id);
+  if(!el)return;
+  el.textContent=val;
+  el.classList.remove('counter');
+  void el.offsetWidth;
+  el.classList.add('counter');
+}
+
+function buildAlerts(sf){
+  const severity=['crit','warn','warn','ok','crit','warn'];
+  const msgs=[
+    '⚠️ Severe congestion detected: Silk Board junction. ETA 45+ min. Alternate via Hosur Road.',
+    '🔴 Incident reported: NH-44 km 12. Emergency services dispatched.',
+    '⏰ Peak hour demand surge predicted in 18 minutes at Hebbal Flyover (+34%).',
+    '✅ Signal optimization applied at MG Road. Estimated delay reduction: 22%.',
+    '🚨 Bottleneck shift detected — Koramangala relief is pushing congestion to BTM Layout.',
+    '⚡ Indiranagar corridor: Two-wheeler filtering behavior causing sensor undercount.',
+  ];
+  const activeAlerts=Math.max(2,Math.round(5*sf));
+  document.getElementById('alert-count-badge').textContent=activeAlerts+' alerts';
+  document.getElementById('live-alerts').innerHTML=msgs.slice(0,activeAlerts).map((m,i)=>`
+    <div class="alert-box alert-${severity[i]}" style="margin-bottom:6px">
+      <span>${m}</span>
+    </div>`).join('');
+}
+
+/* ═════════════════════════════════════
+   NETWORK CANVAS DRAW
+═════════════════════════════════════ */
+function drawNetwork(h,sf){
+  const canvas=document.getElementById('network-canvas');
+  if(!canvas)return;
+  const W=canvas.offsetWidth||700, H=240;
+  canvas.width=W;canvas.height=H;
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,W,H);
+
+  // Compute per-edge congestion
+  NET_EDGES.forEach((e,i)=>{
+    const baseType={highway:65,arterial:55,ring:50,local:40,bypass:30}[e.type]||50;
+    const base=baseType*sf;
+    const noise=(seededRng(i+h*13)-0.5)*18;
+    let c=Math.max(0,Math.min(100,base+noise));
+    if(incidents.has(i))c=Math.min(100,c*1.7);
+    curEdgeCong[i]=c;
+  });
+
+  // Draw edges
+  NET_EDGES.forEach((e,i)=>{
+    const A=NET_NODES[e.a], B=NET_NODES[e.b];
+    if(!A||!B)return;
+    const ax=A.x*W, ay=A.y*H, bx=B.x*W, by=B.y*H;
+    const c=curEdgeCong[i];
+    const col=congColor(c);
+    const w={highway:5,arterial:3.5,ring:3,local:2,bypass:2}[e.type]||2;
+    // glow
+    ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);
+    ctx.strokeStyle=col;ctx.lineWidth=w+6;ctx.globalAlpha=.12;ctx.stroke();
+    // main
+    ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);
+    ctx.strokeStyle=col;ctx.lineWidth=w;ctx.globalAlpha=.95;
+    if(incidents.has(i)){ctx.setLineDash([6,4]);}else{ctx.setLineDash([]);}
+    ctx.stroke();
+    ctx.setLineDash([]);ctx.globalAlpha=1;
+    // incident marker
+    if(incidents.has(i)){
+      const mx=(ax+bx)/2, my=(ay+by)/2;
+      ctx.fillStyle='#f5a623';ctx.font='bold 11px sans-serif';
+      ctx.fillText('⚠',mx-5,my+4);
+    }
+  });
+
+  // Draw nodes
+  Object.entries(NET_NODES).forEach(([id,n])=>{
+    const x=n.x*W, y=n.y*H;
+    ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);
+    ctx.fillStyle=var2hex('--ink');ctx.fill();
+    ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);
+    ctx.strokeStyle='#00d4b4';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='#b0c4d8';ctx.font='10px IBM Plex Mono';
+    ctx.textAlign='center';ctx.fillText(n.label,x,y-10);
+  });
+}
+
+function var2hex(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+
+/* ═════════════════════════════════════
+   ECON CHART
+═════════════════════════════════════ */
+function initEconChart(){
+  const ctx=document.getElementById('econ-chart');
+  if(!ctx)return;
+  if(econChart){econChart.destroy();}
+  econChart=new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['Delhi','Mumbai','Bengaluru','Kolkata','Hyderabad','Pune'],
+      datasets:[{
+        label:'₹ Crore/day',
+        data:[24.8,21.3,11.5,8.7,6.2,4.9],
+        backgroundColor:['rgba(255,64,96,.7)','rgba(255,64,96,.6)','rgba(245,166,35,.7)','rgba(245,166,35,.5)','rgba(34,197,94,.5)','rgba(34,197,94,.4)'],
+        borderColor:['#ff4060','#ff4060','#f5a623','#f5a623','#22c55e','#22c55e'],
+        borderWidth:1,borderRadius:4,
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:true,
+      plugins:{legend:{display:false}},
+      scales:{
+        y:{grid:{color:'rgba(42,54,72,.5)'},ticks:{color:'#6b8099',font:{family:'IBM Plex Mono',size:10}}},
+        x:{grid:{display:false},ticks:{color:'#6b8099',font:{family:'IBM Plex Mono',size:10}}}
+      }
+    }
+  });
+}
+
+/* ═════════════════════════════════════
+   PREDICTION PANEL
+═════════════════════════════════════ */
+const MODEL_METRICS={
+  'LSTM':{mape:12.7,rmse:18.3,r2:.873,mae:14.1},
+  'MGCN':{mape:8.5,rmse:12.1,r2:.915,mae:9.8},
+  'CNN-LSTM':{mape:5.8,rmse:8.7,r2:.942,mae:6.9},
+  'Transformer':{mape:7.2,rmse:10.4,r2:.928,mae:8.3},
+  'ConvLSTM':{mape:10.3,rmse:15.2,r2:.897,mae:12.0},
+};
+
+const HORIZON_MULTIPLIER={15:1,30:1.2,60:1.5};
+
+function setHorizon(h,el){
+  curHorizon=h;
+  document.querySelectorAll('.horizon-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('horizon-badge').textContent=h+' min ahead';
+  rerunPrediction();
+}
+
+function selectModel(m,el){
+  curModel=m;
+  document.querySelectorAll('.model-item').forEach(mi=>mi.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('pred-model-label').textContent=m;
+  rerunPrediction();
+}
+
+function rerunPrediction(){
+  initPrediction();
+}
+
+function initPrediction(){
+  const m=MODEL_METRICS[curModel]||MODEL_METRICS['LSTM'];
+  const hm=HORIZON_MULTIPLIER[curHorizon]||1;
+  document.getElementById('m-mape').textContent=(m.mape*hm/100).toFixed(2);
+  document.getElementById('m-rmse').textContent=(m.rmse*hm).toFixed(1);
+  document.getElementById('m-r2').textContent=(m.r2/(hm*.15+.9)).toFixed(3);
+  document.getElementById('m-mae').textContent=(m.mae*hm).toFixed(1);
+  drawPredChart();
+  drawFDChart();
+  drawWaveChart();
+  buildHotspots();
+  buildPredAlerts();
+}
+
+function genTimeSeries(base,len,seed,noise){
+  const out=[];
+  for(let i=0;i<len;i++){
+    const v=base+noise*(seededRng(seed+i*7)-.5)*2;
+    out.push(Math.max(0,Math.min(100,v)));
+  }
+  return out;
+}
+
+function drawPredChart(){
+  const ctx=document.getElementById('pred-chart');
+  if(!ctx)return;
+  if(predChart){predChart.destroy();}
+  const h=new Date().getHours();
+  const labels=[];
+  for(let i=-8;i<=curHorizon/5;i++){
+    const t=h+i/4;
+    labels.push(String(Math.floor(((t%24)+24)%24)).padStart(2,'0')+':'+String(Math.round((t%1)*60)).padStart(2,'0'));
+  }
+  const histLen=9, futLen=labels.length-histLen;
+  const city=CITIES[curCity];
+  const baseVal=city.congestion;
+  const hist=genTimeSeries(baseVal,histLen,42,12);
+  const fut=genTimeSeries(baseVal+(curHorizon*0.3),futLen,99,8);
+  const confidenceUpper=fut.map(v=>Math.min(100,v+8+curHorizon*.1));
+  const confidenceLower=fut.map(v=>Math.max(0,v-8-curHorizon*.1));
+  const allData=[...hist,...new Array(futLen).fill(null)];
+  const predData=[...new Array(histLen).fill(null),...fut];
+  const upperData=[...new Array(histLen).fill(null),...confidenceUpper];
+  const lowerData=[...new Array(histLen).fill(null),...confidenceLower];
+  predChart=new Chart(ctx,{
+    type:'line',
+    data:{
+      labels,
+      datasets:[
+        {label:'Historical',data:allData,borderColor:'#b0c4d8',backgroundColor:'transparent',borderWidth:2,pointRadius:2,tension:.4,spanGaps:false},
+        {label:'Predicted',data:predData,borderColor:'#00d4b4',backgroundColor:'rgba(0,212,180,.08)',borderWidth:2.5,pointRadius:2,tension:.4,spanGaps:false,borderDash:[]},
+        {label:'Upper CI',data:upperData,borderColor:'rgba(245,166,35,.3)',backgroundColor:'rgba(245,166,35,.06)',borderWidth:1,borderDash:[4,4],pointRadius:0,fill:'+1',tension:.4,spanGaps:false},
+        {label:'Lower CI',data:lowerData,borderColor:'rgba(245,166,35,.3)',backgroundColor:'rgba(245,166,35,.06)',borderWidth:1,borderDash:[4,4],pointRadius:0,fill:false,tension:.4,spanGaps:false},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        y:{min:0,max:100,title:{display:true,text:'Congestion %',color:'#6b8099',font:{size:10}},grid:{color:'rgba(42,54,72,.4)'},ticks:{color:'#6b8099',font:{family:'IBM Plex Mono',size:10}}},
+        x:{grid:{color:'rgba(42,54,72,.2)'},ticks:{color:'#6b8099',font:{family:'IBM Plex Mono',size:9},maxTicksLimit:12}}
+      }
+    }
+  });
+}
+
+function drawFDChart(){
+  const ctx=document.getElementById('fd-chart');
+  if(!ctx)return;
+  if(fdChart){fdChart.destroy();}
+  const pts=[];
+  for(let d=0;d<=120;d+=3){
+    const vf=60,kj=120;
+    const v=vf*(1-d/kj);
+    const q=d*Math.max(0,v);
+    pts.push({x:d,y:Math.min(q,2500)});
+  }
+  fdChart=new Chart(ctx,{
+    type:'scatter',
+    data:{datasets:[{label:'q-k diagram',data:pts,borderColor:'#f5a623',backgroundColor:'rgba(245,166,35,.15)',pointRadius:2,showLine:true,borderWidth:2,tension:.3}]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{title:{display:true,text:'Density (veh/km)',color:'#6b8099',font:{size:9}},grid:{color:'rgba(42,54,72,.4)'},ticks:{color:'#6b8099',font:{size:9}}},
+        y:{title:{display:true,text:'Flow (veh/hr)',color:'#6b8099',font:{size:9}},grid:{color:'rgba(42,54,72,.4)'},ticks:{color:'#6b8099',font:{size:9}}}
+      }
+    }
+  });
+}
+
+function drawWaveChart(){
+  const ctx=document.getElementById('wave-chart');
+  if(!ctx)return;
+  if(waveChart){waveChart.destroy();}
+  const labels=Array.from({length:20},(_,i)=>'t'+i);
+  waveChart=new Chart(ctx,{
+    type:'line',
+    data:{datasets:[
+      {label:'Shockwave',data:labels.map((_,i)=>40+30*Math.sin(i/3)+10*seededRng(i)),borderColor:'#ff4060',borderWidth:2,pointRadius:0,tension:.4,backgroundColor:'rgba(255,64,96,.1)',fill:true},
+      {label:'Rarefaction',data:labels.map((_,i)=>60-20*Math.cos(i/2.5)+8*seededRng(i+50)),borderColor:'#00d4b4',borderWidth:2,pointRadius:0,tension:.4,backgroundColor:'transparent'},
+    ],labels},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{y:{display:false},x:{display:false}}
+    }
+  });
+}
+
+function buildHotspots(){
+  const hot=[
+    {rank:1,name:'Silk Board',delay:48,col:var_='#ff4060'},
+    {rank:2,name:'KR Puram',delay:38,col:'#ff6b82'},
+    {rank:3,name:'Marathahalli',delay:32,col:'#ffc95c'},
+    {rank:4,name:'Hebbal',delay:24,col:'#ffc95c'},
+    {rank:5,name:'Domlur',delay:18,col:'#80ff44'},
+  ];
+  document.getElementById('hotspot-list').innerHTML=hot.map(h=>`
+    <div class="hotspot-item">
+      <div class="hs-rank" style="color:${h.col}">${h.rank}</div>
+      <div class="hs-name">${h.name}</div>
+      <div class="hs-delay" style="color:${h.col}">+${h.delay}min</div>
+    </div>`).join('');
+}
+
+function buildPredAlerts(){
+  const alerts=[
+    {type:'crit',msg:`🔴 Silk Board will reach SEVERE in ~${curHorizon} min. Route diversion advised.`},
+    {type:'warn',msg:`⚠️ Two-wheeler surge detected on Outer Ring Rd. Sensor correction applied (+12%).`},
+    {type:'ok',msg:`✅ ${curModel} model confidence: ${(MODEL_METRICS[curModel].r2*100).toFixed(1)}% R² on validation set.`},
+  ];
+  document.getElementById('pred-alerts').innerHTML=alerts.map(a=>`
+    <div class="alert-box alert-${a.type}">${a.msg}</div>`).join('');
+}
+
+/* ═════════════════════════════════════
+   SIMULATION
+═════════════════════════════════════ */
+let simCanvas=null, simCtx=null;
+let simParams={flow:1200,truck:8,'2w':47,ld:30};
+let simModels=['2w','auto','car','bus','truck'];
+let simModel='mesoscopic';
+let simT=0;
+
+function initSimulation(){
+  simCanvas=document.getElementById('sim-canvas');
+  const parent=simCanvas.parentElement;
+  simCanvas.width=parent.offsetWidth||800;
+  simCanvas.height=parent.offsetHeight||500;
+  simCtx=simCanvas.getContext('2d');
+  renderSimFrame();
+}
+
+function renderSimFrame(){
+  if(!simCtx||!simCanvas)return;
+  const W=simCanvas.width, H=simCanvas.height;
+  simCtx.clearRect(0,0,W,H);
+
+  // BG
+  simCtx.fillStyle='#0a0c10';simCtx.fillRect(0,0,W,H);
+
+  // Grid
+  simCtx.strokeStyle='rgba(42,54,72,.3)';simCtx.lineWidth=1;
+  for(let x=0;x<W;x+=40){simCtx.beginPath();simCtx.moveTo(x,0);simCtx.lineTo(x,H);simCtx.stroke();}
+  for(let y=0;y<H;y+=40){simCtx.beginPath();simCtx.moveTo(0,y);simCtx.lineTo(W,y);simCtx.stroke();}
+
+  // Draw simulation network
+  NET_EDGES.forEach((e,i)=>{
+    const A=NET_NODES[e.a], B=NET_NODES[e.b];if(!A||!B)return;
+    const ax=A.x*W*.95+W*.025, ay=A.y*H*.9+H*.05;
+    const bx=B.x*W*.95+W*.025, by=B.y*H*.9+H*.05;
+    const sf=[.3,.2,.15,.1,.15,.4,.8,1,.9,.7,.6,.65,.7,.65,.6,.7,.85,1,.9,.75,.6,.5,.4,.35][new Date().getHours()]||.5;
+    let c=({highway:65,arterial:55,ring:50,local:40,bypass:30}[e.type]||50)*sf;
+    c=Math.max(0,Math.min(100,c+(seededRng(i+simT/10)-0.5)*15*(simParams.flow/1200)));
+    if(incidents.has(i))c=Math.min(100,c*1.8);
+    const col=congColor(c);
+    const w={highway:6,arterial:4,ring:3.5,local:2.5,bypass:2.5}[e.type]||3;
+    simCtx.beginPath();simCtx.moveTo(ax,ay);simCtx.lineTo(bx,by);
+    simCtx.strokeStyle=col;simCtx.lineWidth=w+8;simCtx.globalAlpha=.1;simCtx.stroke();
+    simCtx.beginPath();simCtx.moveTo(ax,ay);simCtx.lineTo(bx,by);
+    simCtx.strokeStyle=col;simCtx.lineWidth=w;simCtx.globalAlpha=1;
+    if(incidents.has(i)){simCtx.setLineDash([8,5]);}else{simCtx.setLineDash([]);}
+    simCtx.stroke();simCtx.setLineDash([]);
+    if(incidents.has(i)){
+      const mx=(ax+bx)/2, my=(ay+by)/2;
+      simCtx.font='bold 14px sans-serif';simCtx.fillStyle='#f5a623';
+      simCtx.textAlign='center';simCtx.fillText('⚠',mx,my+5);
+    }
+    // Animate vehicles on active sim
+    if(simRunning){
+      const t=(simT*0.002*simSpeed)%1;
+      const vx=ax+(bx-ax)*t, vy=ay+(by-ay)*t;
+      const vc='#fff';
+      simCtx.beginPath();simCtx.arc(vx,vy,3,0,Math.PI*2);
+      simCtx.fillStyle=vc;simCtx.fill();
+    }
+  });
+
+  // Draw nodes
+  Object.values(NET_NODES).forEach(n=>{
+    const x=n.x*W*.95+W*.025, y=n.y*H*.9+H*.05;
+    simCtx.beginPath();simCtx.arc(x,y,7,0,Math.PI*2);
+    simCtx.fillStyle='#0f1318';simCtx.fill();
+    simCtx.beginPath();simCtx.arc(x,y,7,0,Math.PI*2);
+    simCtx.strokeStyle='#00d4b4';simCtx.lineWidth=1.5;simCtx.stroke();
+    simCtx.fillStyle='#b0c4d8';simCtx.font='9px IBM Plex Mono';
+    simCtx.textAlign='center';simCtx.fillText(n.label,x,y-10);
+  });
+
+  // Update stats
+  const delay=Math.round(28+simParams.flow/40*(1-simParams.ld/100)+incidents.size*12);
+  const tp=Math.round(simParams.flow*(simParams.ld/100+.5)*0.8);
+  const queue=Math.round(incidents.size*15+simParams.flow/100);
+  document.getElementById('fs-delay').textContent=delay+'s avg';
+  document.getElementById('fs-tp').textContent=tp+' veh/hr';
+  document.getElementById('fs-queue').textContent=queue+' veh';
+  document.getElementById('fs-spill').textContent=incidents.size>0?incidents.size*2+' active':'0';
+
+  const mins=Math.floor(simT/60), secs=simT%60;
+  document.getElementById('sim-time-label').textContent=String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0');
+  document.getElementById('sim-step-num').textContent=simStep;
+}
+
+function toggleSim(){
+  const btn=document.getElementById('sim-run-btn');
+  if(simRunning){
+    simRunning=false;clearInterval(simTimer);
+    btn.textContent='▶ Run Simulation';btn.className='sim-btn sb-primary';
+  }else{
+    simRunning=true;
+    btn.textContent='⏸ Pause';btn.className='sim-btn sb-danger';
+    simTimer=setInterval(()=>{
+      simT+=simSpeed;simStep+=simSpeed;
+      renderSimFrame();
+    },50);
+  }
+}
+
+function resetSim(){
+  if(simRunning){clearInterval(simTimer);simRunning=false;}
+  simT=0;simStep=0;
+  document.getElementById('sim-run-btn').textContent='▶ Run Simulation';
+  document.getElementById('sim-run-btn').className='sim-btn sb-primary';
+  renderSimFrame();
+}
+
+function addIncident(){
+  const i=Math.floor(Math.random()*NET_EDGES.length);
+  incidents.add(i);renderSimFrame();
+}
+
+function clearIncidents(){incidents.clear();renderSimFrame();}
+
+function setSpeed(s,el){
+  simSpeed=s;
+  document.querySelectorAll('.spd-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function updateSimParam(key,val){
+  simParams[key]=parseFloat(val);
+  document.getElementById('rval-'+key).textContent=val+(key==='ld'?'%':key==='2w'?'%':key==='truck'?'%':' veh/hr');
+  if(!simRunning)renderSimFrame();
+}
+
+function toggleVType(el,type){
+  el.classList.toggle('active');
+  if(el.classList.contains('active'))simModels.push(type);
+  else simModels=simModels.filter(m=>m!==type);
+}
+
+function selectSimModel(m,el){
+  simModel=m;
+  document.querySelectorAll('.sim-panel .algo-item').forEach(a=>a.classList.remove('active'));
+  el.classList.add('active');
+}
+
+/* ═════════════════════════════════════
+   SIGNAL OPTIMIZER
+═════════════════════════════════════ */
+function initOptimizer(){
+  buildJuncList();
+  selectJunc('J01');
+}
+
+function buildJuncList(){
+  document.getElementById('junc-list').innerHTML=JUNCTIONS.map(j=>{
+    const h=new Date().getHours();
+    const sf=[.3,.2,.15,.1,.15,.4,.8,1,.9,.7,.6,.65,.7,.65,.6,.7,.85,1,.9,.75,.6,.5,.4,.35][h]||.5;
+    const avg=Object.values(j.vol).reduce((a,b)=>a+b,0)/4;
+    const satDeg=Math.round(avg/18*sf);
+    return`<div class="junc-list-item${j.id===curJuncId?' active':''}" onclick="selectJunc('${j.id}')">
+      <div class="jl-id">${j.id}</div>
+      <div class="jl-name">${j.name}</div>
+      <div class="jl-cong" style="color:${congColor(satDeg)}">${satDeg}%</div>
+    </div>`;
+  }).join('');
+}
+
+function selectJunc(id){
+  curJuncId=id;
+  buildJuncList();
+  const j=JUNCTIONS.find(x=>x.id===id);
+  if(!j)return;
+  document.getElementById('opt-junc-name').textContent=j.name;
+  runOptimization();
+}
+
+function websterOpt(vols,cycle){
+  const dirs=Object.keys(vols), sat=1800, lost=4, L=lost*dirs.length;
+  const fr={};dirs.forEach(d=>{fr[d]=vols[d]/sat;});
+  let Y=dirs.reduce((s,d)=>s+fr[d],0);if(Y>=1)Y=0.89;
+  const C=Math.max(60,Math.min(180,(1.5*L+5)/(1-Y)));
+  const Teff=C-L;const greens={};
+  dirs.forEach(d=>{greens[d]=Math.max(10,Math.round((fr[d]/Math.max(Y,.001))*Teff));});
+  return{cycle:Math.round(C),greens};
+}
+
+function runOptimization(){
+  const j=JUNCTIONS.find(x=>x.id===curJuncId);if(!j)return;
+  const h=new Date().getHours();
+  const sf=[.3,.2,.15,.1,.15,.4,.8,1,.9,.7,.6,.65,.7,.65,.6,.7,.85,1,.9,.75,.6,.5,.4,.35][h]||.5;
+  const vols={};
+  Object.entries(j.vol).forEach(([d,v])=>{vols[d]=Math.max(10,Math.round(v*sf*(0.85+seededRng(d.charCodeAt(0)+h)*0.3)));});
+  const opt=websterOpt(vols,j.cycle);
+  const curTimings={};
+  Object.keys(vols).forEach(d=>{curTimings[d]=Math.round(j.cycle/Object.keys(vols).length)-4;});
+  const sat=Object.values(vols).reduce((a,b)=>a+b,0)/Object.keys(vols).length>600;
+  document.getElementById('opt-state-badge').textContent=sat?'Oversaturated':'Undersaturated';
+  document.getElementById('opt-state-badge').className='badge '+(sat?'badge-red':'badge-amber');
+  document.getElementById('opt-cycle-badge').textContent='Cycle: '+opt.cycle+'s';
+
+  // Compute delay reduction
+  function compDelay(t,v){
+    const cycle=Object.values(t).reduce((a,b)=>a+b,0)+Object.keys(t).length*4;
+    let tot=0,cnt=0;
+    Object.keys(t).forEach(d=>{
+      const g=t[d]||30,q=(v[d]||200)/3600,s=1800/3600;
+      const gr=g/Math.max(cycle,1),qr=Math.min(q/s,.95),den=2*(1-qr);
+      if(den<=0)return;tot+=cycle*Math.pow(1-gr,2)/den;cnt++;
+    });
+    return cnt?tot/cnt:40;
+  }
+  const cd=compDelay(curTimings,vols), od=compDelay(opt.greens,vols);
+  const dr=Math.max(0,(cd-od)/cd*100), tp=dr*0.65;
+
+  // Timing table
+  const dn={N:'North',S:'South',E:'East',W:'West'};
+  document.getElementById('timing-tbody').innerHTML=Object.entries(opt.greens).map(([d,o])=>{
+    const c=curTimings[d]||30, dl=o-c;
+    return`<tr><td class="dir">${dn[d]||d}</td><td class="cur">${c}s</td><td class="opt">${o}s</td><td class="${dl>0?'pos':dl<0?'neg':''}">${dl>0?'+':''}${dl}s</td></tr>`;
+  }).join('');
+
+  // Metrics
+  const ic=dr>20?'#22c55e':dr>10?'#ffc95c':'#ff4060';
+  document.getElementById('opt-metrics').innerHTML=[
+    {v:`-${dr.toFixed(1)}%`,l:'Delay Cut',c:ic},
+    {v:`+${tp.toFixed(1)}%`,l:'Throughput',c:'#00d4b4'},
+    {v:`${opt.cycle}s`,l:'Opt. Cycle',c:'#f5a623'},
+    {v:`${cd.toFixed(0)}→${od.toFixed(0)}s`,l:'Avg Delay',c:'#b0c4d8'},
+  ].map(x=>`<div class="metric-box"><div class="metric-val" style="color:${x.c}">${x.v}</div><div class="metric-lbl">${x.l}</div></div>`).join('');
+
+  const maxDir=Object.entries(opt.greens).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById('opt-reco-box').textContent=
+    dr>25?`⚡ High Impact: Prioritize ${dn[maxDir[0]]||maxDir[0]}-bound phase with ${maxDir[1]}s green. ${dr.toFixed(0)}% delay reduction.`:
+    dr>10?`✅ Moderate gain: Extend ${dn[maxDir[0]]||maxDir[0]} phase to ${maxDir[1]}s. ${dr.toFixed(0)}% improvement.`:
+    `ℹ️ Junction near-optimal. ${dr.toFixed(1)}% marginal gain from phase rebalancing.`;
+
+  // Compare chart
+  buildOptCompareChart(cd,od,tp);
+  buildCycleChart(opt.greens,opt.cycle);
+
+  // Network results
+  document.getElementById('network-results').innerHTML=[
+    {lbl:'MG Road Corridor',before:68,after:52},
+    {lbl:'Silk Board Chain',before:88,after:71},
+    {lbl:'Outer Ring Rd',before:72,after:58},
+  ].map(r=>`<div class="rc-item">
+    <div class="rc-lbl">${r.lbl}</div>
+    <div class="rc-bars">
+      <div class="rc-bar-wrap"><div class="rc-bar" style="width:${r.before}%;background:#ff4060;max-width:100%"></div><span class="rc-num" style="color:#ff4060">${r.before}%</span><span class="rc-bar-lbl">before</span></div>
+      <div class="rc-bar-wrap"><div class="rc-bar" style="width:${r.after}%;background:#22c55e;max-width:100%"></div><span class="rc-num" style="color:#22c55e">${r.after}%</span><span class="rc-bar-lbl">after</span></div>
+    </div>
+  </div>`).join('');
+}
+
+function buildOptCompareChart(cd,od,tp){
+  const ctx=document.getElementById('opt-compare-chart');
+  if(!ctx)return;
+  if(optCompareChart){optCompareChart.destroy();}
+  optCompareChart=new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['Avg Delay (s)','Throughput Index','Queue Length'],
+      datasets:[
+        {label:'Before',data:[cd,85,42+incidents.size*8],backgroundColor:'rgba(255,64,96,.6)',borderColor:'#ff4060',borderWidth:1,borderRadius:4},
+        {label:'After',data:[od,85+tp,Math.max(5,38-tp+incidents.size*5)],backgroundColor:'rgba(34,197,94,.6)',borderColor:'#22c55e',borderWidth:1,borderRadius:4},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#6b8099',font:{family:'IBM Plex Mono',size:9}}}},
+      scales:{
+        y:{grid:{color:'rgba(42,54,72,.4)'},ticks:{color:'#6b8099',font:{size:9}}},
+        x:{grid:{display:false},ticks:{color:'#6b8099',font:{size:9}}}
+      }
+    }
+  });
+}
+
+function buildCycleChart(greens,cycle){
+  const ctx=document.getElementById('cycle-chart');if(!ctx)return;
+  if(cycleChart){cycleChart.destroy();}
+  cycleChart=new Chart(ctx,{
+    type:'doughnut',
+    data:{
+      labels:Object.keys(greens).map(d=>({N:'North',S:'South',E:'East',W:'West'})[d]||d),
+      datasets:[{
+        data:Object.values(greens),
+        backgroundColor:['rgba(34,197,94,.7)','rgba(0,212,180,.7)','rgba(245,166,35,.7)','rgba(59,130,246,.7)'],
+        borderColor:['#22c55e','#00d4b4','#f5a623','#3b82f6'],
+        borderWidth:2,
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      cutout:'60%',
+      plugins:{legend:{position:'bottom',labels:{color:'#6b8099',font:{family:'IBM Plex Mono',size:9},padding:6}}}
+    }
+  });
+}
+
+function selectAlgo(a,el){
+  curAlgo=a;
+  document.querySelectorAll('.opt-right .algo-item').forEach(x=>x.classList.remove('active'));
+  el.classList.add('active');
+  runOptimization();
+}
+
+/* ═════════════════════════════════════
+   SIGNAL SIMULATION
+═════════════════════════════════════ */
+const SIG_DIRS=['N','E','S','W'];
+function toggleSigSim(){
+  const btn=document.getElementById('sig-sim-btn');
+  if(sigSimRunning){
+    clearInterval(sigSimTimer);sigSimRunning=false;
+    btn.textContent='▶ Simulate';
+    SIG_DIRS.forEach(d=>document.getElementById('sig-'+d).className='sig-arm red-phase');
+  }else{
+    sigSimRunning=true;btn.textContent='⏹ Stop';
+    sigPhaseIdx=0;runSigCycle();
+    sigSimTimer=setInterval(runSigCycle,1800);
+  }
+}
+function runSigCycle(){
+  SIG_DIRS.forEach(d=>document.getElementById('sig-'+d).className='sig-arm red-phase');
+  document.getElementById('sig-'+SIG_DIRS[sigPhaseIdx%4]).className='sig-arm green-phase';
+  sigPhaseIdx++;
+}
+
+/* ═════════════════════════════════════
+   LIVE DATA TICKER
+═════════════════════════════════════ */
+setInterval(()=>{
+  if(document.getElementById('p-overview').classList.contains('active'))initOverview();
+  if(document.getElementById('p-simulation').classList.contains('active')&&simRunning)renderSimFrame();
+},5000);
+
+/* ═════════════════════════════════════
+   INIT
+═════════════════════════════════════ */
+initOverview();
+
+// Resize simulation canvas on window resize
+window.addEventListener('resize',()=>{
+  if(document.getElementById('p-simulation').classList.contains('active')){
+    initSimulation();
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VAAHAN — Indian Urban Traffic Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@300;400;600;700;800&family=IBM+Plex+Mono:wght@300;400;500;600&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root{
+  --ink:#0a0c10;--ink2:#0f1318;--ink3:#151b23;--ink4:#1c2530;--ink5:#232e3c;
+  --wire:#2a3648;--wire2:#344459;
+  --amber:#f5a623;--amber2:#ffc95c;
+  --teal:#00d4b4;--teal2:#00ffdb;
+  --red:#ff4060;--red2:#ff6b82;
+  --blue:#3b82f6;--blue2:#60a5fa;
+  --green:#22c55e;--green2:#4ade80;
+  --purple:#a78bfa;
+  --white:#e8f0f8;--white2:#b0c4d8;--white3:#6b8099;--white4:#3a4f66;
+  --fn-d:'Unbounded',sans-serif;
+  --fn-b:'Space Grotesk',sans-serif;
+  --fn-m:'IBM Plex Mono',monospace;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;background:var(--ink);color:var(--white);font-family:var(--fn-b);font-size:14px;overflow:hidden;}
+::-webkit-scrollbar{width:3px;height:3px;}
+::-webkit-scrollbar-thumb{background:var(--wire);border-radius:2px;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(var(--wire) 1px,transparent 1px),linear-gradient(90deg,var(--wire) 1px,transparent 1px);background-size:48px 48px;opacity:.12;pointer-events:none;z-index:0;}
+
+/* ── TOPBAR ── */
+#topbar{
+  position:fixed;top:0;left:0;right:0;height:56px;z-index:1000;
+  display:flex;align-items:center;gap:0;
+  background:rgba(9,11,15,.97);border-bottom:1px solid var(--wire);backdrop-filter:blur(20px);
+}
+.tb-brand{display:flex;align-items:center;gap:11px;padding:0 18px;border-right:1px solid var(--wire);}
+.brand-mark{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,var(--amber),#c87b10);display:flex;align-items:center;justify-content:center;font-family:var(--fn-d);font-size:.7rem;font-weight:800;color:#000;letter-spacing:-.5px;}
+.brand-name{font-family:var(--fn-d);font-size:.75rem;font-weight:700;letter-spacing:3px;color:var(--amber);}
+.brand-sub{font-family:var(--fn-m);font-size:.48rem;color:var(--white3);letter-spacing:1.5px;margin-top:1px;}
+.tb-nav{display:flex;flex:1;padding:0 10px;}
+.nav-btn{display:flex;align-items:center;gap:7px;padding:8px 14px;border-radius:6px;cursor:pointer;font-family:var(--fn-b);font-size:.78rem;font-weight:500;color:var(--white3);border:1px solid transparent;transition:all .18s;white-space:nowrap;}
+.nav-btn:hover{color:var(--white);background:var(--ink3);}
+.nav-btn.active{color:var(--amber);background:rgba(245,166,35,.08);border-color:rgba(245,166,35,.2);}
+.nb-dot{width:6px;height:6px;border-radius:50%;}
+.tb-right{display:flex;align-items:center;gap:8px;padding:0 16px;border-left:1px solid var(--wire);margin-left:auto;}
+.city-sel{background:var(--ink3);border:1px solid var(--wire);color:var(--white);border-radius:6px;padding:6px 10px;font-family:var(--fn-m);font-size:.68rem;outline:none;cursor:pointer;}
+.city-sel:focus{border-color:var(--amber);}
+.live-badge{display:flex;align-items:center;gap:6px;padding:5px 12px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.2);border-radius:20px;font-family:var(--fn-m);font-size:.6rem;color:var(--green);}
+.pulse-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 1.5s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(34,197,94,.5);}50%{opacity:.6;box-shadow:0 0 0 5px rgba(34,197,94,0);}}
+.clock-chip{font-family:var(--fn-m);font-size:.68rem;color:var(--white3);padding:5px 10px;background:var(--ink3);border:1px solid var(--wire);border-radius:6px;}
+
+/* ── APP LAYOUT ── */
+#app{position:relative;z-index:1;padding-top:56px;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+.panels{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+.panel{display:none;flex:1;overflow:hidden;}
+.panel.active{display:flex;}
+
+/* ══════════════════════════════
+   PANEL — LIVE MAP
+══════════════════════════════ */
+#p-map{position:relative;}
+#leaflet-map{width:100%;height:100%;}
+
+/* Map sidebar */
+.map-sidebar{
+  position:absolute;top:0;left:0;bottom:0;width:280px;z-index:500;
+  background:rgba(10,12,16,.95);border-right:1px solid var(--wire);
+  backdrop-filter:blur(20px);display:flex;flex-direction:column;overflow:hidden;
+}
+.sb-section{padding:12px 13px;border-bottom:1px solid var(--wire);}
+.sb-label{font-family:var(--fn-m);font-size:.58rem;letter-spacing:2px;text-transform:uppercase;color:var(--white3);display:flex;align-items:center;gap:7px;margin-bottom:9px;}
+.sb-label::before{content:'';width:3px;height:10px;border-radius:2px;}
+.sbl-amber::before{background:var(--amber);box-shadow:0 0 6px var(--amber);}
+.sbl-teal::before{background:var(--teal);}
+.sbl-red::before{background:var(--red);}
+.sbl-green::before{background:var(--green);}
+.sbl-blue::before{background:var(--blue);}
+.sbl-purple::before{background:var(--purple);}
+
+/* Map mode tiles */
+.tile-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.tile-btn{
+  padding:8px 6px;text-align:center;border-radius:7px;cursor:pointer;
+  border:1px solid var(--wire);background:var(--ink3);
+  font-family:var(--fn-m);font-size:.6rem;color:var(--white3);transition:all .2s;
+}
+.tile-btn:hover{border-color:var(--wire2);color:var(--white);}
+.tile-btn.active{border-color:rgba(245,166,35,.4);background:rgba(245,166,35,.08);color:var(--amber);}
+.tile-btn .tile-icon{font-size:.95rem;display:block;margin-bottom:3px;}
+
+/* Toggle row */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(42,54,72,.3);}
+.toggle-row:last-child{border:none;}
+.tgl-label{font-family:var(--fn-b);font-size:.78rem;color:var(--white2);display:flex;align-items:center;gap:7px;}
+.tgl-icon{font-size:.9rem;}
+.toggle{position:relative;width:34px;height:18px;cursor:pointer;}
+.toggle input{opacity:0;width:0;height:0;}
+.tgl-slider{position:absolute;inset:0;background:var(--ink4);border-radius:9px;transition:.3s;border:1px solid var(--wire);}
+.tgl-slider::before{content:'';position:absolute;width:12px;height:12px;left:2px;top:2px;background:var(--white3);border-radius:50%;transition:.3s;}
+.toggle input:checked+.tgl-slider{background:rgba(245,166,35,.2);border-color:var(--amber);}
+.toggle input:checked+.tgl-slider::before{transform:translateX(16px);background:var(--amber);}
+
+/* Stats overlay */
+.stats-strip{
+  position:absolute;top:0;left:280px;right:0;z-index:400;
+  display:flex;gap:0;background:rgba(10,12,16,.92);border-bottom:1px solid var(--wire);
+  backdrop-filter:blur(16px);
+}
+.stat-chip{padding:8px 16px;border-right:1px solid var(--wire);text-align:center;flex:1;}
+.sc-val{font-family:var(--fn-d);font-size:.95rem;font-weight:700;}
+.sc-lbl{font-family:var(--fn-m);font-size:.5rem;color:var(--white3);letter-spacing:1.5px;text-transform:uppercase;margin-top:2px;}
+
+/* Map overlay controls */
+.map-controls{position:absolute;top:50px;right:12px;z-index:500;display:flex;flex-direction:column;gap:6px;}
+.mc-btn{
+  display:flex;align-items:center;gap:7px;padding:7px 13px;
+  background:rgba(10,12,16,.92);border:1px solid var(--wire);border-radius:7px;
+  cursor:pointer;font-family:var(--fn-m);font-size:.63rem;color:var(--white2);
+  backdrop-filter:blur(12px);transition:all .2s;white-space:nowrap;
+}
+.mc-btn:hover{border-color:var(--wire2);color:var(--white);}
+.mc-btn.active{border-color:rgba(245,166,35,.4);background:rgba(245,166,35,.08);color:var(--amber);}
+
+/* Info panel (right side) */
+.map-info-panel{
+  position:absolute;top:50px;right:0;bottom:0;width:280px;z-index:400;
+  background:rgba(10,12,16,.95);border-left:1px solid var(--wire);
+  backdrop-filter:blur(20px);overflow-y:auto;
+  transform:translateX(100%);transition:transform .25s;
+}
+.map-info-panel.open{transform:translateX(0);}
+.mip-head{padding:12px 14px;border-bottom:1px solid var(--wire);display:flex;align-items:center;justify-content:space-between;}
+.mip-title{font-family:var(--fn-m);font-size:.65rem;letter-spacing:2px;text-transform:uppercase;color:var(--amber);}
+.mip-close{background:none;border:none;color:var(--white3);cursor:pointer;font-size:1rem;transition:color .15s;}
+.mip-close:hover{color:var(--white);}
+.mip-body{padding:13px;}
+
+/* Place cards */
+.place-card{
+  background:var(--ink3);border:1px solid var(--wire);border-radius:9px;
+  padding:10px 12px;margin-bottom:8px;cursor:pointer;transition:all .2s;
+}
+.place-card:hover{border-color:var(--wire2);}
+.place-card.selected{border-color:rgba(245,166,35,.4);background:rgba(245,166,35,.05);}
+.pc-row{display:flex;align-items:center;gap:9px;margin-bottom:5px;}
+.pc-icon{font-size:1.1rem;flex-shrink:0;}
+.pc-name{font-size:.82rem;font-weight:600;flex:1;}
+.pc-dist{font-family:var(--fn-m);font-size:.62rem;color:var(--teal);}
+.pc-addr{font-family:var(--fn-m);font-size:.6rem;color:var(--white3);margin-bottom:4px;}
+.pc-tags{display:flex;gap:4px;flex-wrap:wrap;}
+.pc-tag{font-family:var(--fn-m);font-size:.56rem;padding:2px 6px;border-radius:3px;background:rgba(0,212,180,.08);color:var(--teal);border:1px solid rgba(0,212,180,.15);}
+.pc-tag.red{background:rgba(255,64,96,.08);color:var(--red);border-color:rgba(255,64,96,.15);}
+.pc-tag.amber{background:rgba(245,166,35,.08);color:var(--amber);border-color:rgba(245,166,35,.15);}
+.pc-tag.green{background:rgba(34,197,94,.08);color:var(--green);border-color:rgba(34,197,94,.15);}
+.pc-avail{display:flex;align-items:center;gap:6px;margin-top:6px;padding:5px 8px;background:var(--ink4);border-radius:5px;}
+.avail-bar-wrap{flex:1;height:5px;background:var(--ink5);border-radius:3px;overflow:hidden;}
+.avail-bar{height:100%;border-radius:3px;}
+.avail-txt{font-family:var(--fn-m);font-size:.6rem;}
+
+/* Legend bottom-left on map */
+.map-legend{
+  position:absolute;bottom:20px;left:290px;z-index:500;
+  background:rgba(10,12,16,.92);border:1px solid var(--wire);border-radius:9px;
+  padding:11px 14px;backdrop-filter:blur(16px);display:flex;gap:16px;
+}
+.leg-item{display:flex;align-items:center;gap:6px;}
+.leg-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.leg-txt{font-family:var(--fn-m);font-size:.58rem;color:var(--white2);}
+
+/* Parking stats */
+.parking-summary{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;}
+.psm-box{padding:9px 10px;text-align:center;background:var(--ink4);border:1px solid var(--wire);border-radius:7px;}
+.psm-val{font-family:var(--fn-d);font-size:1rem;font-weight:700;}
+.psm-lbl{font-family:var(--fn-m);font-size:.53rem;color:var(--white3);margin-top:2px;}
+
+/* ══════════════════════════════
+   PREDICTION PANEL
+══════════════════════════════ */
+#p-prediction{flex-direction:row;overflow:hidden;}
+.pred-sidebar{width:230px;flex-shrink:0;background:var(--ink2);border-right:1px solid var(--wire);overflow-y:auto;display:flex;flex-direction:column;}
+.pred-main{flex:1;padding:14px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;}
+.pred-right-col{width:250px;flex-shrink:0;background:var(--ink2);border-left:1px solid var(--wire);overflow-y:auto;}
+
+.pred-sec{padding:12px 13px;border-bottom:1px solid var(--wire);}
+.pred-sec-title{font-family:var(--fn-m);font-size:.58rem;letter-spacing:2px;text-transform:uppercase;color:var(--white3);margin-bottom:9px;}
+.model-card{display:flex;align-items:center;gap:9px;padding:8px 10px;background:var(--ink3);border:1px solid var(--wire);border-radius:7px;cursor:pointer;transition:all .15s;margin-bottom:5px;}
+.model-card:hover{border-color:var(--wire2);}
+.model-card.active{background:rgba(0,212,180,.06);border-color:rgba(0,212,180,.3);}
+.mc-name{font-size:.78rem;font-weight:600;color:var(--white);}
+.mc-acc{font-family:var(--fn-m);font-size:.65rem;color:var(--teal);}
+.mc-bar{height:3px;background:var(--ink4);border-radius:2px;margin-top:4px;overflow:hidden;}
+.mc-fill{height:100%;background:var(--teal);border-radius:2px;}
+.horizon-row{display:flex;gap:5px;}
+.hor-btn{flex:1;padding:7px 4px;text-align:center;border-radius:6px;border:1px solid var(--wire);background:var(--ink3);font-family:var(--fn-m);font-size:.63rem;color:var(--white3);cursor:pointer;transition:all .15s;}
+.hor-btn:hover{border-color:var(--wire2);}
+.hor-btn.active{background:rgba(245,166,35,.08);border-color:rgba(245,166,35,.3);color:var(--amber);}
+.run-btn{width:100%;padding:10px;margin-top:10px;background:linear-gradient(135deg,var(--amber),#c87b10);border:none;border-radius:7px;color:#000;font-family:var(--fn-d);font-size:.72rem;font-weight:700;letter-spacing:1px;cursor:pointer;transition:all .2s;}
+.run-btn:hover{transform:translateY(-1px);box-shadow:0 5px 18px rgba(245,166,35,.3);}
+
+/* ══════════════════════════════
+   SIGNAL OPTIMIZER PANEL
+══════════════════════════════ */
+#p-optimizer{flex-direction:row;overflow:hidden;}
+.opt-left{width:210px;flex-shrink:0;background:var(--ink2);border-right:1px solid var(--wire);overflow-y:auto;}
+.opt-center{flex:1;padding:14px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;}
+.opt-right-col{width:230px;flex-shrink:0;background:var(--ink2);border-left:1px solid var(--wire);overflow-y:auto;}
+
+.card{background:var(--ink2);border:1px solid var(--wire);border-radius:10px;overflow:hidden;}
+.card-head{padding:10px 14px;border-bottom:1px solid var(--wire);display:flex;align-items:center;justify-content:space-between;}
+.card-title{font-family:var(--fn-m);font-size:.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--white2);display:flex;align-items:center;gap:8px;}
+.card-title::before{content:'';width:3px;height:11px;border-radius:2px;}
+.ctt-amber::before{background:var(--amber);box-shadow:0 0 6px var(--amber);}
+.ctt-teal::before{background:var(--teal);}
+.ctt-green::before{background:var(--green);}
+.ctt-red::before{background:var(--red);}
+.card-body{padding:13px;}
+.badge{font-family:var(--fn-m);font-size:.57rem;padding:3px 8px;border-radius:4px;}
+.b-amber{background:rgba(245,166,35,.1);color:var(--amber);border:1px solid rgba(245,166,35,.2);}
+.b-teal{background:rgba(0,212,180,.1);color:var(--teal);border:1px solid rgba(0,212,180,.2);}
+.b-green{background:rgba(34,197,94,.1);color:var(--green);border:1px solid rgba(34,197,94,.2);}
+.b-red{background:rgba(255,64,96,.1);color:var(--red);border:1px solid rgba(255,64,96,.2);}
+
+.junc-item{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--wire);cursor:pointer;transition:all .15s;}
+.junc-item:hover{background:var(--ink3);}
+.junc-item.active{background:rgba(245,166,35,.06);border-left:2px solid var(--amber);}
+.ji-id{font-family:var(--fn-m);font-size:.6rem;color:var(--amber);width:26px;flex-shrink:0;}
+.ji-name{font-size:.76rem;font-weight:500;flex:1;}
+.ji-cong{font-family:var(--fn-m);font-size:.6rem;}
+
+/* Signal arms */
+.signal-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px;}
+.sig-arm{padding:12px 8px;text-align:center;border-radius:8px;border:1px solid var(--wire);background:var(--ink3);transition:all .4s;}
+.sig-arm.green-phase{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.3);}
+.sig-arm.red-phase{background:rgba(255,64,96,.05);border-color:rgba(255,64,96,.2);}
+.sa-light{width:18px;height:18px;border-radius:50%;margin:0 auto 5px;transition:all .4s;}
+.sig-arm.green-phase .sa-light{background:var(--green);box-shadow:0 0 18px var(--green);}
+.sig-arm.red-phase .sa-light{background:var(--red);box-shadow:0 0 8px rgba(255,64,96,.3);}
+.sa-dir{font-family:var(--fn-m);font-size:.58rem;color:var(--white3);}
+.sa-time{font-family:var(--fn-d);font-size:1rem;font-weight:700;color:var(--amber);}
+
+/* Timing table */
+.tt{width:100%;border-collapse:collapse;}
+.tt th{font-family:var(--fn-m);font-size:.55rem;letter-spacing:1.5px;color:var(--white4);text-transform:uppercase;padding:5px 7px;text-align:left;border-bottom:1px solid var(--wire);}
+.tt td{padding:8px 7px;border-bottom:1px solid rgba(42,54,72,.4);font-family:var(--fn-m);font-size:.72rem;}
+.tt tr:last-child td{border:none;}
+td.d{color:var(--white2);}td.c{color:var(--red2);}td.o{color:var(--teal);}td.p{color:var(--green);}td.n{color:var(--red);}
+
+.metrics-2x2{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+.met-box{padding:10px 11px;text-align:center;background:var(--ink3);border:1px solid var(--wire);border-radius:7px;}
+.met-val{font-family:var(--fn-d);font-size:1rem;font-weight:700;}
+.met-lbl{font-family:var(--fn-m);font-size:.52rem;color:var(--white3);margin-top:3px;letter-spacing:1px;}
+
+.info-box{padding:9px 11px;border-radius:7px;font-family:var(--fn-m);font-size:.62rem;line-height:1.7;margin-bottom:8px;}
+.ib-amber{background:rgba(245,166,35,.05);border:1px solid rgba(245,166,35,.14);color:#c4902a;}
+.ib-teal{background:rgba(0,212,180,.05);border:1px solid rgba(0,212,180,.12);color:#00a895;}
+
+/* Range inputs */
+.rng-row{margin-bottom:9px;}
+.rng-lbl{display:flex;justify-content:space-between;margin-bottom:4px;}
+.rk{font-family:var(--fn-m);font-size:.6rem;color:var(--white2);}
+.rv{font-family:var(--fn-m);font-size:.6rem;color:var(--amber);}
+input[type=range]{width:100%;-webkit-appearance:none;height:3px;background:var(--ink4);border-radius:2px;cursor:pointer;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--amber);border:2px solid var(--ink);box-shadow:0 0 8px rgba(245,166,35,.4);}
+select.inline-sel{background:var(--ink3);border:1px solid var(--wire);color:var(--white);border-radius:6px;padding:7px 10px;font-family:var(--fn-m);font-size:.68rem;outline:none;cursor:pointer;width:100%;}
+select.inline-sel:focus{border-color:var(--amber);}
+
+/* ── LEAFLET OVERRIDES ── */
+.leaflet-popup-content-wrapper{background:#0f1318!important;color:#e8f0f8!important;border:1px solid #2a3648!important;border-radius:10px!important;box-shadow:0 8px 32px rgba(0,0,0,.7)!important;}
+.leaflet-popup-tip{background:#0f1318!important;}
+.leaflet-popup-content{font-family:'IBM Plex Mono',monospace!important;font-size:.74rem!important;margin:12px 14px!important;line-height:1.7!important;}
+.leaflet-bar{border:1px solid var(--wire)!important;border-radius:7px!important;}
+.leaflet-control-zoom a{background:rgba(10,12,16,.92)!important;border-color:var(--wire)!important;color:var(--white2)!important;backdrop-filter:blur(12px);}
+.leaflet-control-zoom a:hover{background:var(--ink3)!important;color:var(--amber)!important;}
+.leaflet-control-attribution{background:rgba(10,12,16,.7)!important;color:var(--white3)!important;font-size:9px!important;}
+.leaflet-control-attribution a{color:var(--teal)!important;}
+</style>
+</head>
+<body>
+
+<!-- ── TOPBAR ── -->
+<div id="topbar">
+  <div class="tb-brand">
+    <div class="brand-mark">V</div>
+    <div>
+      <div class="brand-name">VAAHAN AI</div>
+      <div class="brand-sub">INDIAN URBAN TRAFFIC INTELLIGENCE</div>
+    </div>
+  </div>
+  <nav class="tb-nav">
+    <div class="nav-btn active" data-panel="map"><span class="nb-dot" style="background:#f5a623"></span>🗺️ Live Map</div>
+    <div class="nav-btn" data-panel="prediction"><span class="nb-dot" style="background:#00d4b4"></span>📈 Flow Prediction</div>
+    <div class="nav-btn" data-panel="optimizer"><span class="nb-dot" style="background:#22c55e"></span>🚦 Signal Optimizer</div>
+  </nav>
+  <div class="tb-right">
+    <select class="city-sel" id="city-sel" onchange="changeCity()">
+      <option value="bengaluru">📍 Bengaluru</option>
+      <option value="delhi">📍 Delhi NCR</option>
+      <option value="mumbai">📍 Mumbai</option>
+      <option value="hyderabad">📍 Hyderabad</option>
+      <option value="pune">📍 Pune</option>
+    </select>
+    <div class="live-badge"><div class="pulse-dot"></div>LIVE</div>
+    <div class="clock-chip" id="clock">00:00:00</div>
+  </div>
+</div>
+
+<div id="app">
+<div class="panels">
+
+<!-- ══════════════════════════════════
+  PANEL — LIVE MAP
+══════════════════════════════════ -->
+<div id="p-map" class="panel active" style="position:relative;">
+
+  <!-- Stats strip -->
+  <div class="stats-strip">
+    <div class="stat-chip"><div class="sc-val" id="ss-cong" style="color:var(--amber)">--</div><div class="sc-lbl">Avg Congestion</div></div>
+    <div class="stat-chip"><div class="sc-val" id="ss-speed" style="color:var(--blue)">--</div><div class="sc-lbl">Avg Speed km/h</div></div>
+    <div class="stat-chip"><div class="sc-val" id="ss-parking" style="color:var(--green)">--</div><div class="sc-lbl">Parking Free</div></div>
+    <div class="stat-chip"><div class="sc-val" id="ss-incidents" style="color:var(--red)">--</div><div class="sc-lbl">Active Incidents</div></div>
+    <div class="stat-chip"><div class="sc-val" id="ss-flow" style="color:var(--teal)">--</div><div class="sc-lbl">Vehicles/hr</div></div>
+  </div>
+
+  <!-- Left Sidebar -->
+  <div class="map-sidebar">
+    <!-- Map tile selector -->
+    <div class="sb-section">
+      <div class="sb-label sbl-amber">Map Layer</div>
+      <div class="tile-grid">
+        <div class="tile-btn active" id="tile-osm" onclick="setTile('osm',this)">
+          <span class="tile-icon">🗺️</span>Street Map
+        </div>
+        <div class="tile-btn" id="tile-satellite" onclick="setTile('satellite',this)">
+          <span class="tile-icon">🛰️</span>Satellite
+        </div>
+        <div class="tile-btn" id="tile-dark" onclick="setTile('dark',this)">
+          <span class="tile-icon">🌙</span>Dark Mode
+        </div>
+        <div class="tile-btn" id="tile-terrain" onclick="setTile('terrain',this)">
+          <span class="tile-icon">🏔️</span>Terrain
+        </div>
+      </div>
+    </div>
+
+    <!-- Overlay layers -->
+    <div class="sb-section">
+      <div class="sb-label sbl-teal">Overlay Layers</div>
+      <div class="toggle-row">
+        <div class="tgl-label"><span class="tgl-icon">🚦</span>Traffic Flow</div>
+        <label class="toggle"><input type="checkbox" id="tog-traffic" checked onchange="toggleLayer('traffic',this.checked)"><span class="tgl-slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <div class="tgl-label"><span class="tgl-icon">🅿️</span>Parking Areas</div>
+        <label class="toggle"><input type="checkbox" id="tog-parking" checked onchange="toggleLayer('parking',this.checked)"><span class="tgl-slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <div class="tgl-label"><span class="tgl-icon">⚠️</span>Incidents</div>
+        <label class="toggle"><input type="checkbox" id="tog-incidents" checked onchange="toggleLayer('incidents',this.checked)"><span class="tgl-slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <div class="tgl-label"><span class="tgl-icon">🚦</span>Signals</div>
+        <label class="toggle"><input type="checkbox" id="tog-signals" onchange="toggleLayer('signals',this.checked)"><span class="tgl-slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <div class="tgl-label"><span class="tgl-icon">🏥</span>Hospitals</div>
+        <label class="toggle"><input type="checkbox" id="tog-hospitals" onchange="toggleLayer('hospitals',this.checked)"><span class="tgl-slider"></span></label>
+      </div>
+    </div>
+
+    <!-- Nearby search -->
+    <div class="sb-section">
+      <div class="sb-label sbl-green">Nearby Facilities</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+        <button class="tile-btn" onclick="showNearby('parking')" style="padding:7px 5px"><span class="tile-icon">🅿️</span>Parking</button>
+        <button class="tile-btn" onclick="showNearby('hospital')" style="padding:7px 5px"><span class="tile-icon">🏥</span>Hospital</button>
+        <button class="tile-btn" onclick="showNearby('petrol')" style="padding:7px 5px"><span class="tile-icon">⛽</span>Fuel</button>
+        <button class="tile-btn" onclick="showNearby('police')" style="padding:7px 5px"><span class="tile-icon">👮</span>Police</button>
+      </div>
+    </div>
+
+    <!-- Time control -->
+    <div class="sb-section">
+      <div class="sb-label sbl-blue">Time Simulation</div>
+      <div class="rng-row">
+        <div class="rng-lbl"><span class="rk">Hour</span><span class="rv" id="hour-disp">08:00</span></div>
+        <input type="range" id="hour-slider" min="0" max="23" value="8" oninput="updateHour(this.value)">
+      </div>
+      <button class="run-btn" onclick="refreshMap()" style="margin-top:6px">↻ Refresh Traffic</button>
+    </div>
+
+    <!-- Congestion legend -->
+    <div class="sb-section" style="flex:1">
+      <div class="sb-label sbl-red">Congestion Scale</div>
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <div style="display:flex;align-items:center;gap:8px"><div style="width:28px;height:5px;border-radius:3px;background:#22c55e;box-shadow:0 0 6px #22c55e"></div><span style="font-family:var(--fn-m);font-size:.6rem;color:var(--white2)">Free Flow &lt;25%</span></div>
+        <div style="display:flex;align-items:center;gap:8px"><div style="width:28px;height:5px;border-radius:3px;background:#80ff44"></div><span style="font-family:var(--fn-m);font-size:.6rem;color:var(--white2)">Light 25–44%</span></div>
+        <div style="display:flex;align-items:center;gap:8px"><div style="width:28px;height:5px;border-radius:3px;background:#ffc95c"></div><span style="font-family:var(--fn-m);font-size:.6rem;color:var(--white2)">Moderate 45–64%</span></div>
+        <div style="display:flex;align-items:center;gap:8px"><div style="width:28px;height:5px;border-radius:3px;background:#ff6b82"></div><span style="font-family:var(--fn-m);font-size:.6rem;color:var(--white2)">Heavy 65–79%</span></div>
+        <div style="display:flex;align-items:center;gap:8px"><div style="width:28px;height:5px;border-radius:3px;background:#ff4060;box-shadow:0 0 6px #ff4060"></div><span style="font-family:var(--fn-m);font-size:.6rem;color:var(--white2)">Severe ≥80%</span></div>
+        <div style="margin-top:6px;display:flex;align-items:center;gap:8px"><div style="width:14px;height:14px;border-radius:50%;background:rgba(245,166,35,.8);border:2px solid #000;display:flex;align-items:center;justify-content:center;font-size:8px">🅿</div><span style="font-family:var(--fn-m);font-size:.6rem;color:var(--white2)">Parking (click for details)</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaflet Map -->
+  <div id="leaflet-map" style="position:absolute;top:42px;left:280px;right:0;bottom:0;z-index:1;"></div>
+
+  <!-- Info Panel (slides in from right) -->
+  <div class="map-info-panel" id="info-panel">
+    <div class="mip-head">
+      <div class="mip-title" id="info-panel-title">PARKING AREAS</div>
+      <button class="mip-close" onclick="closeInfoPanel()">✕</button>
+    </div>
+    <div class="mip-body" id="info-panel-body"></div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════
+  PANEL — FLOW PREDICTION
+══════════════════════════════════ -->
+<div id="p-prediction" class="panel">
+  <div class="pred-sidebar">
+    <div class="pred-sec">
+      <div class="pred-sec-title">AI Prediction Models</div>
+      <div class="model-card active" onclick="selModel('LSTM',this)">
+        <div style="flex:1"><div class="mc-name">LSTM</div><div style="font-family:var(--fn-m);font-size:.56rem;color:var(--white3)">Long Short-Term Memory</div><div class="mc-bar"><div class="mc-fill" style="width:87%"></div></div></div><div class="mc-acc">87.3%</div>
+      </div>
+      <div class="model-card" onclick="selModel('MGCN',this)">
+        <div style="flex:1"><div class="mc-name">MGCN</div><div style="font-family:var(--fn-m);font-size:.56rem;color:var(--white3)">Multi-Graph Conv Net</div><div class="mc-bar"><div class="mc-fill" style="width:91%"></div></div></div><div class="mc-acc">91.5%</div>
+      </div>
+      <div class="model-card" onclick="selModel('CNN-LSTM',this)">
+        <div style="flex:1"><div class="mc-name">CNN-LSTM</div><div style="font-family:var(--fn-m);font-size:.56rem;color:var(--white3)">GA-Optimized Hybrid</div><div class="mc-bar"><div class="mc-fill" style="width:94%"></div></div></div><div class="mc-acc">94.2%</div>
+      </div>
+      <div class="model-card" onclick="selModel('Transformer',this)">
+        <div style="flex:1"><div class="mc-name">Transformer</div><div style="font-family:var(--fn-m);font-size:.56rem;color:var(--white3)">Attention-Based</div><div class="mc-bar"><div class="mc-fill" style="width:92%"></div></div></div><div class="mc-acc">92.8%</div>
+      </div>
+    </div>
+    <div class="pred-sec">
+      <div class="pred-sec-title">Forecast Horizon</div>
+      <div class="horizon-row">
+        <div class="hor-btn active" onclick="selHorizon(15,this)">15m</div>
+        <div class="hor-btn" onclick="selHorizon(30,this)">30m</div>
+        <div class="hor-btn" onclick="selHorizon(60,this)">60m</div>
+      </div>
+    </div>
+    <div class="pred-sec">
+      <div class="pred-sec-title">Location</div>
+      <select class="inline-sel" id="pred-loc" onchange="runPred()">
+        <option>MG Road Junction</option>
+        <option>Silk Board</option>
+        <option>Hebbal Flyover</option>
+        <option>Outer Ring Road</option>
+        <option>KR Puram</option>
+        <option>Marathahalli</option>
+      </select>
+      <button class="run-btn" onclick="runPred()">▶ Run Prediction</button>
+    </div>
+    <div class="pred-sec" style="border:none">
+      <div class="pred-sec-title">IISc UVH-26 Dataset</div>
+      <div class="info-box ib-amber">26,646 high-resolution images from 2,800 Bengaluru CCTVs. 14 India-specific vehicle classes. <b>+31.5%</b> accuracy vs Western models.</div>
+    </div>
+  </div>
+
+  <div class="pred-main">
+    <div class="card" style="flex:0 0 auto">
+      <div class="card-head">
+        <div class="card-title ctt-teal">Traffic Flow Forecast — <span id="pred-model-lbl">LSTM</span></div>
+        <div style="display:flex;gap:7px;align-items:center">
+          <span style="font-family:var(--fn-m);font-size:.58rem;color:var(--teal)">● Predicted</span>
+          <span style="font-family:var(--fn-m);font-size:.58rem;color:var(--white3)">● Historical</span>
+          <span class="badge b-teal" id="hor-badge">15 min ahead</span>
+        </div>
+      </div>
+      <div style="padding:13px;"><canvas id="pred-chart" height="190"></canvas></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="card">
+        <div class="card-head"><div class="card-title ctt-amber">Fundamental Diagram (q-k)</div></div>
+        <div style="padding:12px"><canvas id="fd-chart" height="155"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title ctt-red">Accuracy Metrics</div></div>
+        <div class="card-body">
+          <div class="metrics-2x2">
+            <div class="met-box"><div class="met-val" style="color:var(--teal)" id="m-mape">--</div><div class="met-lbl">MAPE %</div></div>
+            <div class="met-box"><div class="met-val" style="color:var(--amber)" id="m-rmse">--</div><div class="met-lbl">RMSE</div></div>
+            <div class="met-box"><div class="met-val" style="color:var(--green)" id="m-r2">--</div><div class="met-lbl">R² Score</div></div>
+            <div class="met-box"><div class="met-val" style="color:var(--blue)" id="m-mae">--</div><div class="met-lbl">MAE</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pred-right-col">
+    <div class="pred-sec">
+      <div class="pred-sec-title">Congestion Hotspots</div>
+      <div id="hotspot-list"></div>
+    </div>
+    <div class="pred-sec">
+      <div class="pred-sec-title">Predictive Alerts</div>
+      <div id="pred-alerts"></div>
+    </div>
+    <div class="pred-sec" style="border:none">
+      <div class="pred-sec-title">Shockwave Propagation</div>
+      <div class="info-box ib-teal">LWR wave theory detects shockwaves 15–20 min before visible congestion forms at downstream sensors.</div>
+      <canvas id="wave-chart" height="110" style="margin-top:8px"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+  PANEL — SIGNAL OPTIMIZER
+══════════════════════════════════ -->
+<div id="p-optimizer" class="panel">
+  <div class="opt-left">
+    <div style="padding:10px 13px;border-bottom:1px solid var(--wire);font-family:var(--fn-m);font-size:.58rem;letter-spacing:2px;color:var(--white3);text-transform:uppercase">Junctions</div>
+    <div id="junc-list-container"></div>
+  </div>
+
+  <div class="opt-center">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title ctt-green">Signal Control — <span id="opt-junc-name">Select Junction</span></div>
+        <div style="display:flex;gap:7px">
+          <span class="badge b-amber" id="opt-state">Undersaturated</span>
+          <span class="badge b-teal" id="opt-cycle">Cycle: --s</span>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="signal-grid" id="signal-grid">
+          <div class="sig-arm red-phase" id="sig-N"><div class="sa-light"></div><div class="sa-dir">NORTH</div><div class="sa-time" id="st-N">--s</div></div>
+          <div class="sig-arm red-phase" id="sig-E"><div class="sa-light"></div><div class="sa-dir">EAST</div><div class="sa-time" id="st-E">--s</div></div>
+          <div class="sig-arm red-phase" id="sig-S"><div class="sa-light"></div><div class="sa-dir">SOUTH</div><div class="sa-time" id="st-S">--s</div></div>
+          <div class="sig-arm red-phase" id="sig-W"><div class="sa-light"></div><div class="sa-dir">WEST</div><div class="sa-time" id="st-W">--s</div></div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="run-btn" style="flex:1;margin-top:0;padding:9px" id="sig-btn" onclick="toggleSigSim()">▶ Simulate</button>
+          <button class="run-btn" style="flex:1;margin-top:0;padding:9px;background:linear-gradient(135deg,var(--teal),#009b85)" onclick="runOpt()">⚙ Optimize</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="card">
+        <div class="card-head"><div class="card-title ctt-green">Phase Timing Table</div></div>
+        <div class="card-body"><table class="tt"><thead><tr><th>Dir</th><th>Current</th><th>Optimal</th><th>Δ</th></tr></thead><tbody id="timing-tbody"></tbody></table></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title ctt-amber">Optimization Results</div></div>
+        <div class="card-body"><div class="metrics-2x2" id="opt-metrics"></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><div class="card-title ctt-teal">Before vs After — Network Corridors</div></div>
+      <div style="padding:12px"><canvas id="opt-chart" height="130"></canvas></div>
+    </div>
+  </div>
+
+  <div class="opt-right-col">
+    <div class="pred-sec">
+      <div class="pred-sec-title">Algorithm</div>
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <div style="padding:8px 10px;background:rgba(0,212,180,.06);border:1px solid rgba(0,212,180,.25);border-radius:7px;cursor:pointer" id="alg-webster" onclick="selAlgo('webster',this)">
+          <div style="font-size:.76rem;font-weight:600;color:var(--teal)">Webster's Optimal</div>
+          <div style="font-family:var(--fn-m);font-size:.58rem;color:var(--white3);margin-top:3px">Minimizes total delay. Best for undersaturated cycles.</div>
+        </div>
+        <div style="padding:8px 10px;background:var(--ink3);border:1px solid var(--wire);border-radius:7px;cursor:pointer" id="alg-de" onclick="selAlgo('de',this)">
+          <div style="font-size:.76rem;font-weight:600">Differential Evolution</div>
+          <div style="font-family:var(--fn-m);font-size:.58rem;color:var(--white3);margin-top:3px">Metaheuristic global optimizer for complex spaces.</div>
+        </div>
+        <div style="padding:8px 10px;background:var(--ink3);border:1px solid var(--wire);border-radius:7px;cursor:pointer" id="alg-adaptive" onclick="selAlgo('adaptive',this)">
+          <div style="font-size:.76rem;font-weight:600">Adaptive Real-Time</div>
+          <div style="font-family:var(--fn-m);font-size:.58rem;color:var(--white3);margin-top:3px">Proactive control using prediction module output.</div>
+        </div>
+      </div>
+    </div>
+    <div class="pred-sec">
+      <div class="pred-sec-title">Cycle Distribution</div>
+      <canvas id="cycle-donut" height="130"></canvas>
+    </div>
+    <div class="pred-sec" style="border:none">
+      <div class="pred-sec-title">Recommendation</div>
+      <div class="info-box ib-amber" id="opt-reco">Select a junction to view optimization recommendations.</div>
+      <div class="info-box ib-teal" style="margin-top:0">Network coordination prevents Braess Paradox — bottleneck shifting across junctions.</div>
+    </div>
+  </div>
+</div>
+
+</div>
+</div>
+
+<script>
+'use strict';
+
+/* ═══════════════════════════════════
+   CITY DATA
+═══════════════════════════════════ */
+const CITIES={
+  bengaluru:{name:'Bengaluru',lat:12.9716,lng:77.5946,zoom:13,congestion:64,speed:18,flow:87400,incidents:7,
+    roads:[
+      {name:'MG Road',from:[12.9757,77.6011],to:[12.9716,77.5946],type:'arterial',base:80},
+      {name:'Outer Ring Rd',from:[12.9352,77.6245],to:[13.0012,77.6012],type:'highway',base:72},
+      {name:'NH-44 South',from:[12.9716,77.5946],to:[12.9200,77.6100],type:'highway',base:60},
+      {name:'NH-48 North',from:[12.9716,77.5946],to:[13.0100,77.5500],type:'highway',base:45},
+      {name:'Hosur Road',from:[12.9396,77.6268],to:[12.9200,77.6100],type:'arterial',base:88},
+      {name:'Sarjapur Road',from:[12.9113,77.6871],to:[12.9352,77.6245],type:'arterial',base:75},
+      {name:'Koramangala Rd',from:[12.9352,77.6245],to:[12.9352,77.6100],type:'local',base:68},
+      {name:'Indiranagar',from:[12.9784,77.6408],to:[12.9716,77.5946],type:'arterial',base:55},
+    ],
+    parking:[
+      {name:'Forum Mall Parking',lat:12.9355,lng:77.6101,total:800,free:312,rate:'₹30/hr',type:'mall',congestion_zone:true},
+      {name:'MG Road Metro Parking',lat:12.9757,lng:77.6011,total:400,free:87,rate:'₹20/hr',type:'metro',congestion_zone:true},
+      {name:'Koramangala Multi-Level',lat:12.9339,lng:77.6200,total:600,free:234,rate:'₹25/hr',type:'mlcp',congestion_zone:true},
+      {name:'Indiranagar 100ft Rd',lat:12.9784,lng:77.6408,total:300,free:145,rate:'₹30/hr',type:'street',congestion_zone:false},
+      {name:'Brigade Road Parking',lat:12.9729,lng:77.6099,total:500,free:60,rate:'₹40/hr',type:'commercial',congestion_zone:true},
+      {name:'HSR Layout BBMP',lat:12.9116,lng:77.6473,total:350,free:198,rate:'₹15/hr',type:'government',congestion_zone:false},
+      {name:'Hebbal Lake Parking',lat:13.0351,lng:77.5969,total:250,free:180,rate:'₹10/hr',type:'government',congestion_zone:false},
+      {name:'Silk Board Junction',lat:12.9175,lng:77.6225,total:200,free:12,rate:'₹20/hr',type:'junction',congestion_zone:true},
+      {name:'Commercial St. Parking',lat:12.9847,lng:77.6074,total:450,free:95,rate:'₹35/hr',type:'commercial',congestion_zone:true},
+      {name:'Marathahalli Parking',lat:12.9591,lng:77.7009,total:380,free:220,rate:'₹20/hr',type:'commercial',congestion_zone:false},
+    ],
+    incidents:[
+      {lat:12.9175,lng:77.6225,type:'Congestion',desc:'Severe queue — 3km backup'},
+      {lat:12.9784,lng:77.6408,type:'Accident',desc:'Minor collision — 1 lane closed'},
+      {lat:12.9757,lng:77.6011,type:'Construction',desc:'Road work — speed reduced'},
+    ],
+    signals:[
+      {lat:12.9716,lng:77.5946,name:'MG Rd Junction',status:'optimized'},
+      {lat:12.9352,lng:77.6245,name:'Silk Board',status:'critical'},
+      {lat:13.0012,lng:77.6012,name:'Hebbal',status:'normal'},
+      {lat:12.9784,lng:77.6408,name:'Indiranagar',status:'normal'},
+    ],
+    hospitals:[
+      {lat:12.9535,lng:77.5955,name:'Apollo Hospital',emergency:true},
+      {lat:12.9766,lng:77.6012,name:'Manipal Hospital',emergency:true},
+    ]
+  },
+  delhi:{name:'Delhi NCR',lat:28.6139,lng:77.2090,zoom:12,congestion:78,speed:12,flow:142000,incidents:14,
+    roads:[
+      {name:'NH-48',from:[28.5355,77.3910],to:[28.7041,77.1025],type:'highway',base:85},
+      {name:'Ring Road',from:[28.6315,77.2167],to:[28.5483,77.1907],type:'highway',base:78},
+      {name:'Outer Ring Rd',from:[28.4948,77.0690],to:[28.7304,77.1204],type:'ring',base:72},
+      {name:'ITO Corridor',from:[28.6289,77.2412],to:[28.6443,77.2520],type:'arterial',base:88},
+    ],
+    parking:[
+      {name:'Connaught Place Parking',lat:28.6315,lng:77.2167,total:1200,free:145,rate:'₹40/hr',type:'commercial',congestion_zone:true},
+      {name:'Saket DLF Parking',lat:28.5245,lng:77.2167,total:800,free:320,rate:'₹30/hr',type:'mall',congestion_zone:false},
+      {name:'ITO Metro Parking',lat:28.6289,lng:77.2412,total:600,free:88,rate:'₹20/hr',type:'metro',congestion_zone:true},
+      {name:'Lajpat Nagar MLCP',lat:28.5700,lng:77.2436,total:500,free:210,rate:'₹25/hr',type:'mlcp',congestion_zone:false},
+    ],
+    incidents:[{lat:28.6315,lng:77.2167,type:'Congestion',desc:'Peak hour gridlock'},{lat:28.6289,lng:77.2412,type:'Accident',desc:'Multi-vehicle collision'}],
+    signals:[{lat:28.6315,lng:77.2167,name:'CP Junction',status:'critical'},{lat:28.6289,lng:77.2412,name:'ITO',status:'optimized'}],
+    hospitals:[{lat:28.6139,lng:77.2090,name:'AIIMS Delhi',emergency:true}]
+  },
+  mumbai:{name:'Mumbai',lat:19.0760,lng:72.8777,zoom:12,congestion:72,speed:14,flow:118000,incidents:11,
+    roads:[
+      {name:'Eastern Express Hwy',from:[19.1136,72.8697],to:[18.9548,72.8195],type:'highway',base:80},
+      {name:'Western Express Hwy',from:[19.2813,72.8725],to:[18.9387,72.8353],type:'highway',base:75},
+      {name:'Sion–Panvel',from:[19.0416,72.8653],to:[19.0694,73.0686],type:'highway',base:65},
+      {name:'LBS Marg',from:[19.0562,72.9136],to:[19.1006,72.8858],type:'arterial',base:70},
+    ],
+    parking:[
+      {name:'Nariman Point Parking',lat:18.9252,lng:72.8242,total:900,free:120,rate:'₹50/hr',type:'commercial',congestion_zone:true},
+      {name:'Bandra Kurla Complex',lat:19.0596,lng:72.8656,total:2000,free:750,rate:'₹40/hr',type:'commercial',congestion_zone:false},
+      {name:'Dadar Station Parking',lat:19.0183,lng:72.8434,total:400,free:65,rate:'₹25/hr',type:'metro',congestion_zone:true},
+    ],
+    incidents:[{lat:18.9252,lng:72.8242,type:'Flooding',desc:'Waterlogging — route closed'}],
+    signals:[{lat:18.9252,lng:72.8242,name:'Nariman Pt',status:'critical'}],
+    hospitals:[{lat:18.9637,lng:72.8175,name:'KEM Hospital',emergency:true}]
+  },
+  hyderabad:{name:'Hyderabad',lat:17.3850,lng:78.4867,zoom:12,congestion:58,speed:22,flow:76000,incidents:5,
+    roads:[
+      {name:'ORR Hyderabad',from:[17.4947,78.3996],to:[17.2943,78.5528],type:'highway',base:55},
+      {name:'PVNR Expressway',from:[17.4100,78.5400],to:[17.3600,78.4800],type:'highway',base:60},
+      {name:'Hitech City Rd',from:[17.4435,78.3772],to:[17.4000,78.4200],type:'arterial',base:72},
+    ],
+    parking:[
+      {name:'Hitech City MLCP',lat:17.4435,lng:78.3772,total:1500,free:620,rate:'₹30/hr',type:'mlcp',congestion_zone:false},
+      {name:'Banjara Hills Parking',lat:17.4156,lng:78.4347,total:600,free:280,rate:'₹25/hr',type:'commercial',congestion_zone:false},
+    ],
+    incidents:[{lat:17.4435,lng:78.3772,type:'Congestion',desc:'IT corridor peak congestion'}],
+    signals:[{lat:17.4435,lng:78.3772,name:'Hitech City',status:'optimized'}],
+    hospitals:[{lat:17.3850,lng:78.4867,name:'Apollo Hyderabad',emergency:true}]
+  },
+  pune:{name:'Pune',lat:18.5204,lng:73.8567,zoom:13,congestion:61,speed:20,flow:68000,incidents:6,
+    roads:[
+      {name:'Pune Bypass',from:[18.5967,73.7837],to:[18.4529,73.8741],type:'highway',base:50},
+      {name:'MG Road Pune',from:[18.5303,73.8742],to:[18.5091,73.8396],type:'arterial',base:65},
+      {name:'Nagar Road',from:[18.5535,73.9017],to:[18.5204,73.8567],type:'arterial',base:70},
+    ],
+    parking:[
+      {name:'FC Road Parking',lat:18.5303,lng:73.8402,total:500,free:195,rate:'₹20/hr',type:'commercial',congestion_zone:false},
+      {name:'Shivajinagar MLCP',lat:18.5314,lng:73.8446,total:800,free:340,rate:'₹25/hr',type:'mlcp',congestion_zone:false},
+    ],
+    incidents:[{lat:18.5204,lng:73.8567,type:'Accident',desc:'Junction accident — divert via Karve Rd'}],
+    signals:[{lat:18.5303,lng:73.8742,name:'MG Rd Pune',status:'normal'}],
+    hospitals:[{lat:18.5204,lng:73.8567,name:'Ruby Hall Clinic',emergency:true}]
+  }
+};
+
+const JUNCTIONS=[
+  {id:'J01',name:'MG Road',vol:{N:420,S:310,E:280,W:350},cycle:120},
+  {id:'J02',name:'Silk Board',vol:{N:580,S:490,E:620,W:540},cycle:150},
+  {id:'J03',name:'Hebbal',vol:{N:380,S:410,E:290,W:320},cycle:110},
+  {id:'J04',name:'Koramangala',vol:{N:290,S:270,E:340,W:310},cycle:100},
+  {id:'J05',name:'KR Puram',vol:{N:510,S:480,E:440,W:500},cycle:140},
+  {id:'J06',name:'Marathahalli',vol:{N:450,S:420,E:480,W:460},cycle:130},
+];
+
+/* ═══════════════════════════════════
+   STATE
+═══════════════════════════════════ */
+let curCity='bengaluru';
+let mapInst=null, tileLayer=null;
+let trafficPolylines=[], parkingMarkers=[], incidentMarkers=[], signalMarkers=[], hospitalMarkers=[];
+let showLayers={traffic:true,parking:true,incidents:true,signals:false,hospitals:false};
+let curHour=new Date().getHours();
+let predChart=null,fdChart=null,waveChart=null,optChart=null,cycleDonut=null;
+let curModel='LSTM',curHorizon=15,curAlgo='webster',curJunc='J01';
+let sigSimRunning=false,sigSimTimer=null,sigPhase=0;
+
+function seededRng(s){const x=Math.sin(s+1)*10000;return x-Math.floor(x);}
+function congColor(p){if(p<25)return'#22c55e';if(p<45)return'#80ff44';if(p<65)return'#ffc95c';if(p<80)return'#ff6b82';return'#ff4060';}
+function avgCong(){
+  const c=CITIES[curCity];
+  const sf=[.3,.2,.15,.1,.15,.4,.8,1,.9,.7,.6,.65,.7,.65,.6,.7,.85,1,.9,.75,.6,.5,.4,.35][curHour]||.5;
+  return Math.round(c.congestion*sf+8);
+}
+
+/* ═══════════════════════════════════
+   CLOCK
+═══════════════════════════════════ */
+setInterval(()=>document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),1000);
+document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+
+/* ═══════════════════════════════════
+   PANEL SWITCHING
+═══════════════════════════════════ */
+document.querySelectorAll('.nav-btn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    const pid='p-'+b.dataset.panel;
+    document.getElementById(pid).classList.add('active');
+    if(b.dataset.panel==='map'){setTimeout(()=>mapInst&&mapInst.invalidateSize(),150);}
+    if(b.dataset.panel==='prediction')initPrediction();
+    if(b.dataset.panel==='optimizer')initOptimizer();
+  });
+});
+
+/* ═══════════════════════════════════
+   INIT MAP
+═══════════════════════════════════ */
+function initMap(){
+  const c=CITIES[curCity];
+  mapInst=L.map('leaflet-map',{center:[c.lat,c.lng],zoom:c.zoom,zoomControl:false});
+  L.control.zoom({position:'bottomright'}).addTo(mapInst);
+  setTile('osm',document.getElementById('tile-osm'));
+  renderAllLayers();
+  updateMapStats();
+}
+
+/* ═══════════════════════════════════
+   TILE LAYERS
+═══════════════════════════════════ */
+const TILES={
+  osm:{url:'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',attr:'© OpenStreetMap, © CARTO'},
+  satellite:{url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',attr:'© Esri, Maxar, Earthstar Geographics'},
+  dark:{url:'https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png',attr:'© OpenStreetMap, © CARTO'},
+  terrain:{url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',attr:'© OpenTopoMap contributors'},
+};
+
+function setTile(type,el){
+  document.querySelectorAll('.tile-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  if(tileLayer)mapInst.removeLayer(tileLayer);
+  tileLayer=L.tileLayer(TILES[type].url,{attribution:TILES[type].attr,maxZoom:19}).addTo(mapInst);
+  tileLayer.bringToBack();
+}
+
+/* ═══════════════════════════════════
+   RENDER LAYERS
+═══════════════════════════════════ */
+function clearLayer(arr){arr.forEach(m=>{try{mapInst.removeLayer(m);}catch(e){}});arr.length=0;}
+
+function renderAllLayers(){
+  if(showLayers.traffic)renderTraffic();
+  if(showLayers.parking)renderParking();
+  if(showLayers.incidents)renderIncidents();
+  if(showLayers.signals)renderSignals();
+  if(showLayers.hospitals)renderHospitals();
+  updateMapStats();
+}
+
+function renderTraffic(){
+  clearLayer(trafficPolylines);
+  const c=CITIES[curCity];
+  const sf=[.3,.2,.15,.1,.15,.4,.8,1,.9,.7,.6,.65,.7,.65,.6,.7,.85,1,.9,.75,.6,.5,.4,.35][curHour]||.5;
+  c.roads.forEach((r,i)=>{
+    const pct=Math.max(5,Math.min(99,Math.round(r.base*sf+(seededRng(i+curHour*7)-.5)*16)));
+    const col=congColor(pct);
+    const w=r.type==='highway'?8:r.type==='arterial'?6:4;
+    const glow=L.polyline([r.from,r.to],{color:col,weight:w+8,opacity:.1}).addTo(mapInst);
+    const line=L.polyline([r.from,r.to],{color:col,weight:w,opacity:.92}).addTo(mapInst);
+    line.bindPopup(`
+      <b style="color:${col};font-size:.85rem">${r.name}</b><br>
+      Type: ${r.type}<br>
+      Congestion: <b style="color:${col}">${pct}%</b><br>
+      Approx Speed: <b>${Math.round(60*(1-pct/100))} km/h</b><br>
+      Status: <b>${pct<45?'✅ Flowing':pct<65?'⚠️ Moderate':'🔴 Congested'}</b>
+    `);
+    trafficPolylines.push(glow,line);
+  });
+}
+
+function renderParking(){
+  clearLayer(parkingMarkers);
+  const c=CITIES[curCity];
+  (c.parking||[]).forEach((p,i)=>{
+    const fillPct=(p.total-p.free)/p.total;
+    const fillColor=fillPct>.85?'#ff4060':fillPct>.6?'#ffc95c':'#22c55e';
+    const borderColor=p.congestion_zone?'#f5a623':'#fff';
+
+    const iconHtml=`<div style="
+      width:34px;height:34px;border-radius:8px;
+      background:rgba(10,12,16,.92);
+      border:2px solid ${borderColor};
+      display:flex;flex-direction:column;align-items:center;justify-content:center;
+      box-shadow:0 2px 12px rgba(0,0,0,.5);
+      cursor:pointer;
+    ">
+      <div style="font-size:.65rem;font-weight:800;color:${fillColor};font-family:'IBM Plex Mono'">🅿</div>
+      <div style="font-size:.5rem;color:${fillColor};font-family:'IBM Plex Mono';margin-top:1px">${p.free}</div>
+    </div>`;
+
+    const icon=L.divIcon({html:iconHtml,className:'',iconSize:[34,34],iconAnchor:[17,17]});
+    const marker=L.marker([p.lat,p.lng],{icon}).addTo(mapInst);
+
+    const availPct=Math.round(p.free/p.total*100);
+    const availColor=availPct<20?'#ff4060':availPct<50?'#ffc95c':'#22c55e';
+    marker.bindPopup(`
+      <b style="color:#f5a623;font-size:.85rem">🅿 ${p.name}</b><br>
+      <span style="color:#6b8099">Type:</span> ${p.type.toUpperCase()}<br>
+      <span style="color:#6b8099">Total Capacity:</span> ${p.total} vehicles<br>
+      <span style="color:#6b8099">Free Spaces:</span> <b style="color:${availColor}">${p.free} (${availPct}%)</b><br>
+      <span style="color:#6b8099">Rate:</span> ${p.rate}<br>
+      ${p.congestion_zone?'<span style="color:#f5a623">⚠️ High-congestion zone</span><br>':''}
+      <div style="margin-top:8px;background:#1c2530;border-radius:4px;height:6px;overflow:hidden">
+        <div style="width:${100-availPct}%;background:${availColor};height:100%"></div>
+      </div>
+      <small style="color:#6b8099">${100-availPct}% occupied</small>
+    `,{maxWidth:220});
+    marker.on('click',()=>openParkingInfo(p));
+    parkingMarkers.push(marker);
+  });
+}
+
+function renderIncidents(){
+  clearLayer(incidentMarkers);
+  const c=CITIES[curCity];
+  (c.incidents||[]).forEach(inc=>{
+    const iconHtml=`<div style="width:28px;height:28px;border-radius:50%;background:rgba(255,64,96,.9);border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:.8rem;box-shadow:0 0 12px rgba(255,64,96,.5);animation:pulse 1.5s ease-in-out infinite">⚠️</div>`;
+    const icon=L.divIcon({html:iconHtml,className:'',iconSize:[28,28],iconAnchor:[14,14]});
+    const m=L.marker([inc.lat,inc.lng],{icon}).addTo(mapInst);
+    m.bindPopup(`<b style="color:#ff4060">⚠️ ${inc.type}</b><br>${inc.desc}`);
+    incidentMarkers.push(m);
+  });
+}
+
+function renderSignals(){
+  clearLayer(signalMarkers);
+  const c=CITIES[curCity];
+  (c.signals||[]).forEach(sig=>{
+    const col=sig.status==='optimized'?'#22c55e':sig.status==='critical'?'#ff4060':'#ffc95c';
+    const iconHtml=`<div style="width:22px;height:22px;border-radius:50%;background:${col};border:2px solid #fff;box-shadow:0 0 10px ${col};display:flex;align-items:center;justify-content:center;font-size:.65rem">🚦</div>`;
+    const icon=L.divIcon({html:iconHtml,className:'',iconSize:[22,22],iconAnchor:[11,11]});
+    const m=L.marker([sig.lat,sig.lng],{icon}).addTo(mapInst);
+    m.bindPopup(`<b style="color:${col}">🚦 ${sig.name}</b><br>Status: <b style="color:${col}">${sig.status.toUpperCase()}</b>`);
+    signalMarkers.push(m);
+  });
+}
+
+function renderHospitals(){
+  clearLayer(hospitalMarkers);
+  const c=CITIES[curCity];
+  (c.hospitals||[]).forEach(h=>{
+    const iconHtml=`<div style="width:30px;height:30px;border-radius:8px;background:rgba(255,48,87,.85);border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:.9rem;box-shadow:0 2px 8px rgba(0,0,0,.4)">🏥</div>`;
+    const icon=L.divIcon({html:iconHtml,className:'',iconSize:[30,30],iconAnchor:[15,15]});
+    const m=L.marker([h.lat,h.lng],{icon}).addTo(mapInst);
+    m.bindPopup(`<b style="color:#ff6b82">🏥 ${h.name}</b><br>${h.emergency?'✅ 24/7 Emergency':'Outpatient only'}`);
+    hospitalMarkers.push(m);
+  });
+}
+
+function toggleLayer(layer,show){
+  showLayers[layer]=show;
+  if(layer==='traffic'){show?renderTraffic():clearLayer(trafficPolylines);}
+  if(layer==='parking'){show?renderParking():clearLayer(parkingMarkers);}
+  if(layer==='incidents'){show?renderIncidents():clearLayer(incidentMarkers);}
+  if(layer==='signals'){show?renderSignals():clearLayer(signalMarkers);}
+  if(layer==='hospitals'){show?renderHospitals():clearLayer(hospitalMarkers);}
+  updateMapStats();
+}
+
+function updateHour(h){
+  curHour=parseInt(h);
+  document.getElementById('hour-disp').textContent=String(curHour).padStart(2,'0')+':00';
+  if(showLayers.traffic)renderTraffic();
+  updateMapStats();
+}
+
+function refreshMap(){renderAllLayers();}
+
+function updateMapStats(){
+  const c=CITIES[curCity];
+  const sf=[.3,.2,.15,.1,.15,.4,.8,1,.9,.7,.6,.65,.7,.65,.6,.7,.85,1,.9,.75,.6,.5,.4,.35][curHour]||.5;
+  const cong=Math.round(c.congestion*sf+8);
+  const spd=Math.round(c.speed*(2-sf));
+  const freeP=(c.parking||[]).reduce((a,p)=>a+p.free,0);
+  document.getElementById('ss-cong').textContent=cong+'%';
+  document.getElementById('ss-cong').style.color=congColor(cong);
+  document.getElementById('ss-speed').textContent=spd;
+  document.getElementById('ss-parking').textContent=freeP;
+  document.getElementById('ss-incidents').textContent=Math.round(c.incidents*sf);
+  document.getElementById('ss-flow').textContent=Math.round(c.flow*sf/1000)+'K';
+}
+
+/* ═══════════════════════════════════
+   NEARBY FACILITIES
+═══════════════════════════════════ */
+function showNearby(type){
+  openInfoPanel();
+  const c=CITIES[curCity];
+  const panel=document.getElementById('info-panel-body');
+  if(type==='parking'){
+    document.getElementById('info-panel-title').textContent='🅿️ PARKING AREAS';
+    const totalFree=(c.parking||[]).reduce((a,p)=>a+p.free,0);
+    const totalCap=(c.parking||[]).reduce((a,p)=>a+p.total,0);
+    panel.innerHTML=`
+      <div class="parking-summary">
+        <div class="psm-box"><div class="psm-val" style="color:var(--green)">${totalFree}</div><div class="psm-lbl">Total Free Spaces</div></div>
+        <div class="psm-box"><div class="psm-val" style="color:var(--amber)">${totalCap}</div><div class="psm-lbl">Total Capacity</div></div>
+        <div class="psm-box"><div class="psm-val" style="color:var(--red)">${(c.parking||[]).filter(p=>p.congestion_zone).length}</div><div class="psm-lbl">Congestion Zones</div></div>
+        <div class="psm-box"><div class="psm-val" style="color:var(--teal)">${(c.parking||[]).filter(p=>p.free/p.total>.5).length}</div><div class="psm-lbl">Well Available</div></div>
+      </div>
+      ${(c.parking||[]).map((p,i)=>{
+        const avail=Math.round(p.free/p.total*100);
+        const ac=avail<20?'#ff4060':avail<50?'#ffc95c':'#22c55e';
+        return`<div class="place-card" onclick="flyToParking(${p.lat},${p.lng})">
+          <div class="pc-row"><span class="pc-icon">🅿️</span><span class="pc-name">${p.name}</span><span class="pc-dist" style="color:${ac}">${p.free} free</span></div>
+          <div class="pc-addr">💰 ${p.rate} • ${p.type.toUpperCase()}</div>
+          <div class="pc-avail">
+            <div class="avail-bar-wrap"><div class="avail-bar" style="width:${100-avail}%;background:${ac}"></div></div>
+            <div class="avail-txt" style="color:${ac}">${avail}% free</div>
+          </div>
+          <div class="pc-tags">
+            ${p.congestion_zone?'<span class="pc-tag amber">⚠️ Congestion Zone</span>':'<span class="pc-tag green">✅ Low Traffic</span>'}
+            <span class="pc-tag">${p.total} capacity</span>
+          </div>
+        </div>`;
+      }).join('')}`;
+  } else if(type==='hospital'){
+    document.getElementById('info-panel-title').textContent='🏥 HOSPITALS';
+    panel.innerHTML=(c.hospitals||[]).map(h=>`
+      <div class="place-card" onclick="mapInst.flyTo([${h.lat},${h.lng}],16)">
+        <div class="pc-row"><span class="pc-icon">🏥</span><span class="pc-name">${h.name}</span></div>
+        <div class="pc-tags"><span class="pc-tag green">24/7 Emergency</span><span class="pc-tag">Trauma Care</span></div>
+      </div>`).join('');
+  } else if(type==='petrol'){
+    document.getElementById('info-panel-title').textContent='⛽ FUEL STATIONS';
+    panel.innerHTML=`<div class="info-box ib-amber">Fuel stations are shown on the OpenStreetMap layer. Switch to Street Map mode and zoom in to see fuel station icons on the map tiles.</div>`;
+  } else if(type==='police'){
+    document.getElementById('info-panel-title').textContent='👮 TRAFFIC POLICE';
+    panel.innerHTML=`<div class="info-box ib-teal">Traffic police posts are integrated with signal optimization. Active posts shown in the signal layer.</div>`;
+  }
+  mapInst.invalidateSize();
+}
+
+function flyToParking(lat,lng){
+  mapInst.flyTo([lat,lng],17,{duration:1.2});
+}
+
+function openParkingInfo(p){
+  openInfoPanel();
+  document.getElementById('info-panel-title').textContent='🅿️ PARKING DETAILS';
+  const avail=Math.round(p.free/p.total*100);
+  const ac=avail<20?'#ff4060':avail<50?'#ffc95c':'#22c55e';
+  document.getElementById('info-panel-body').innerHTML=`
+    <div class="place-card selected">
+      <div class="pc-row"><span class="pc-icon">🅿️</span><span class="pc-name">${p.name}</span></div>
+      <div class="pc-addr">Type: ${p.type.toUpperCase()}</div>
+      <div class="parking-summary" style="margin:10px 0">
+        <div class="psm-box"><div class="psm-val" style="color:${ac}">${p.free}</div><div class="psm-lbl">Free Spaces</div></div>
+        <div class="psm-box"><div class="psm-val" style="color:var(--red)">${p.total-p.free}</div><div class="psm-lbl">Occupied</div></div>
+        <div class="psm-box"><div class="psm-val" style="color:var(--amber)">${p.total}</div><div class="psm-lbl">Total</div></div>
+        <div class="psm-box"><div class="psm-val" style="color:${ac}">${avail}%</div><div class="psm-lbl">Available</div></div>
+      </div>
+      <div class="pc-avail" style="margin-bottom:8px">
+        <div class="avail-bar-wrap"><div class="avail-bar" style="width:${100-avail}%;background:${ac}"></div></div>
+        <div class="avail-txt" style="color:${ac}">${avail}% free</div>
+      </div>
+      <div class="pc-tags">
+        <span class="pc-tag amber">💰 ${p.rate}</span>
+        ${p.congestion_zone?'<span class="pc-tag red">⚠️ Congestion Zone</span>':'<span class="pc-tag green">✅ Low Traffic Area</span>'}
+      </div>
+    </div>
+    <div class="info-box ib-amber" style="margin-top:8px">
+      ${p.congestion_zone?'⚠️ This parking is in a high-congestion zone. Consider arriving during off-peak hours (before 9am or after 8pm) to avoid traffic.':'✅ Low traffic area — accessible without major congestion at most times.'}
+    </div>`;
+}
+
+function openInfoPanel(){
+  document.getElementById('info-panel').classList.add('open');
+  setTimeout(()=>mapInst&&mapInst.invalidateSize(),300);
+}
+function closeInfoPanel(){
+  document.getElementById('info-panel').classList.remove('open');
+  setTimeout(()=>mapInst&&mapInst.invalidateSize(),300);
+}
+
+function changeCity(){
+  curCity=document.getElementById('city-sel').value;
+  const c=CITIES[curCity];
+  mapInst.flyTo([c.lat,c.lng],c.zoom,{duration:1.5});
+  clearLayer(trafficPolylines);clearLayer(parkingMarkers);clearLayer(incidentMarkers);clearLayer(signalMarkers);clearLayer(hospitalMarkers);
+  setTimeout(renderAllLayers,1600);
+}
+
+/* ═══════════════════════════════════
+   PREDICTION
+═══════════════════════════════════ */
+const MODEL_DATA={
+  'LSTM':{mape:12.7,rmse:18.3,r2:.873,mae:14.1},
+  'MGCN':{mape:8.5,rmse:12.1,r2:.915,mae:9.8},
+  'CNN-LSTM':{mape:5.8,rmse:8.7,r2:.942,mae:6.9},
+  'Transformer':{mape:7.2,rmse:10.4,r2:.928,mae:8.3},
+};
+
+function selModel(m,el){
+  curModel=m;
+  document.querySelectorAll('.model-card').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('pred-model-lbl').textContent=m;
+  drawPredChart();updatePredMetrics();
+}
+function selHorizon(h,el){
+  curHorizon=h;
+  document.querySelectorAll('.hor-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('hor-badge').textContent=h+' min ahead';
+  drawPredChart();updatePredMetrics();
+}
+function runPred(){drawPredChart();updatePredMetrics();}
+
+function rng(s){const x=Math.sin(s+1)*10000;return x-Math.floor(x);}
+
+function initPrediction(){drawPredChart();drawFDChart();drawWaveChart();updatePredMetrics();buildHotspots();buildPredAlerts();}
+
+function updatePredMetrics(){
+  const m=MODEL_DATA[curModel]||MODEL_DATA['LSTM'];
+  const hm={15:1,30:1.2,60:1.5}[curHorizon]||1;
+  document.getElementById('m-mape').textContent=(m.mape*hm/100).toFixed(2);
+  document.getElementById('m-rmse').textContent=(m.rmse*hm).toFixed(1);
+  document.getElementById('m-r2').textContent=(m.r2/(hm*.12+.9)).toFixed(3);
+  document.getElementById('m-mae').textContent=(m.mae*hm).toFixed(1);
+}
+
+function drawPredChart(){
+  const ctx=document.getElementById('pred-chart');if(!ctx)return;
+  if(predChart){predChart.destroy();}
+  const h=curHour;
+  const lbls=[];
+  for(let i=-8;i<=Math.ceil(curHorizon/5);i++){
+    const t=((h+i/4)+24)%24;
+    lbls.push(String(Math.floor(t)).padStart(2,'0')+':'+String(Math.round((t%1)*60)).padStart(2,'0'));
+  }
+  const hl=9,fl=lbls.length-hl;
+  const city=CITIES[curCity];
+  const base=city.congestion;
+  const hist=Array.from({length:hl},(_,i)=>Math.max(0,Math.min(100,base+(rng(i+42)-.5)*18)));
+  const fut=Array.from({length:fl},(_,i)=>Math.max(0,Math.min(100,base+curHorizon*.25+(rng(i+88)-.5)*12)));
+  const ciU=fut.map(v=>Math.min(100,v+7+curHorizon*.08));
+  const ciL=fut.map(v=>Math.max(0,v-7-curHorizon*.08));
+  predChart=new Chart(ctx,{type:'line',data:{labels:lbls,datasets:[
+    {label:'Historical',data:[...hist,...Array(fl).fill(null)],borderColor:'#b0c4d8',backgroundColor:'transparent',borderWidth:2,pointRadius:2,tension:.4,spanGaps:false},
+    {label:'Predicted',data:[...Array(hl).fill(null),...fut],borderColor:'#00d4b4',backgroundColor:'rgba(0,212,180,.08)',borderWidth:2.5,pointRadius:2,tension:.4,spanGaps:false},
+    {label:'CI Upper',data:[...Array(hl).fill(null),...ciU],borderColor:'rgba(245,166,35,.3)',borderWidth:1,borderDash:[4,4],pointRadius:0,fill:'+1',backgroundColor:'rgba(245,166,35,.05)',tension:.4,spanGaps:false},
+    {label:'CI Lower',data:[...Array(hl).fill(null),...ciL],borderColor:'rgba(245,166,35,.3)',borderWidth:1,borderDash:[4,4],pointRadius:0,fill:false,tension:.4,spanGaps:false},
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{
+    y:{min:0,max:100,grid:{color:'rgba(42,54,72,.4)'},ticks:{color:'#6b8099',font:{family:'IBM Plex Mono',size:10}}},
+    x:{grid:{color:'rgba(42,54,72,.2)'},ticks:{color:'#6b8099',font:{family:'IBM Plex Mono',size:9},maxTicksLimit:12}}
+  }}});
+}
+
+function drawFDChart(){
+  const ctx=document.getElementById('fd-chart');if(!ctx)return;
+  if(fdChart){fdChart.destroy();}
+  const pts=[];for(let d=0;d<=120;d+=3){const v=60*(1-d/120);pts.push({x:d,y:Math.min(d*Math.max(0,v),2500)});}
+  fdChart=new Chart(ctx,{type:'scatter',data:{datasets:[{data:pts,borderColor:'#f5a623',backgroundColor:'rgba(245,166,35,.12)',pointRadius:2,showLine:true,borderWidth:2,tension:.3,label:'q-k'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{
+      x:{title:{display:true,text:'Density (veh/km)',color:'#6b8099',font:{size:9}},grid:{color:'rgba(42,54,72,.4)'},ticks:{color:'#6b8099',font:{size:9}}},
+      y:{title:{display:true,text:'Flow (veh/hr)',color:'#6b8099',font:{size:9}},grid:{color:'rgba(42,54,72,.4)'},ticks:{color:'#6b8099',font:{size:9}}}
+    }}});
+}
+
+function drawWaveChart(){
+  const ctx=document.getElementById('wave-chart');if(!ctx)return;
+  if(waveChart){waveChart.destroy();}
+  const lbls=Array.from({length:20},(_,i)=>'t'+i);
+  waveChart=new Chart(ctx,{type:'line',data:{labels:lbls,datasets:[
+    {label:'Shock',data:lbls.map((_,i)=>40+28*Math.sin(i/3)+9*rng(i)),borderColor:'#ff4060',borderWidth:2,pointRadius:0,tension:.4,fill:true,backgroundColor:'rgba(255,64,96,.1)'},
+    {label:'Rarefaction',data:lbls.map((_,i)=>62-18*Math.cos(i/2.5)+7*rng(i+50)),borderColor:'#00d4b4',borderWidth:2,pointRadius:0,tension:.4,fill:false},
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{display:false},x:{display:false}}}});
+}
+
+function buildHotspots(){
+  const hs=[{r:1,n:'Silk Board',d:48,c:'#ff4060'},{r:2,n:'KR Puram',d:38,c:'#ff6b82'},{r:3,n:'Marathahalli',d:32,c:'#ffc95c'},{r:4,n:'Hebbal',d:24,c:'#ffc95c'},{r:5,n:'Domlur',d:18,c:'#80ff44'}];
+  document.getElementById('hotspot-list').innerHTML=hs.map(h=>`
+    <div style="display:flex;align-items:center;gap:9px;padding:8px 9px;background:var(--ink3);border:1px solid var(--wire);border-radius:7px;margin-bottom:6px;cursor:pointer">
+      <span style="font-family:var(--fn-d);font-size:.95rem;font-weight:700;width:22px;color:${h.c}">${h.r}</span>
+      <span style="font-size:.76rem;font-weight:600;flex:1">${h.n}</span>
+      <span style="font-family:var(--fn-m);font-size:.63rem;color:${h.c}">+${h.d}min</span>
+    </div>`).join('');
+}
+
+function buildPredAlerts(){
+  const al=[
+    {t:'crit',m:`🔴 Silk Board: SEVERE in ~${curHorizon}min. Via Hosur Road advised.`},
+    {t:'warn',m:`⚠️ Two-wheeler surge on ORR. Sensor correction +12% applied.`},
+    {t:'ok',m:`✅ ${curModel} R²: ${(MODEL_DATA[curModel]?.r2*100||87.3).toFixed(1)}% on validation set.`},
+  ];
+  document.getElementById('pred-alerts').innerHTML=al.map(a=>`
+    <div style="display:flex;gap:8px;padding:9px 11px;border-radius:7px;margin-bottom:6px;font-family:var(--fn-m);font-size:.65rem;line-height:1.6;${a.t==='crit'?'background:rgba(255,64,96,.06);border:1px solid rgba(255,64,96,.15);color:#c44060':a.t==='warn'?'background:rgba(245,166,35,.06);border:1px solid rgba(245,166,35,.15);color:#c4902a':'background:rgba(34,197,94,.06);border:1px solid rgba(34,197,94,.15);color:#1a9a49'}">${a.m}</div>`).join('');
+}
+
+/* ═══════════════════════════════════
+   SIGNAL OPTIMIZER
+═══════════════════════════════════ */
+function initOptimizer(){buildJuncList();selectJunc('J01');buildOptCompareChart();}
+
+function buildJuncList(){
+  const h=curHour;
+  const sf=[.3,.2,.15,.1,.15,.4,.8,1,.9,.7,.6,.65,.7,.65,.6,.7,.85,1,.9,.75,.6,.5,.4,.35][h]||.5;
+  document.getElementById('junc-list-container').innerHTML=JUNCTIONS.map(j=>{
+    const avg=Object.values(j.vol).reduce((a,b)=>a+b,0)/4;
+    const pct=Math.round(avg/18*sf);
+    return`<div class="junc-item${j.id===curJunc?' active':''}" onclick="selectJunc('${j.id}')">
+      <div class="ji-id">${j.id}</div>
+      <div class="ji-name">${j.name}</div>
+      <div class="ji-cong" style="color:${congColor(pct)}">${pct}%</div>
+    </div>`;
+  }).join('');
+}
+
+function selectJunc(id){curJunc=id;buildJuncList();runOpt();}
+
+function websterOpt(vols,cycle){
+  const dirs=Object.keys(vols),sat=1800,lost=4,L=lost*dirs.length;
+  const fr={};dirs.forEach(d=>{fr[d]=vols[d]/sat;});
+  let Y=dirs.reduce((s,d)=>s+fr[d],0);if(Y>=1)Y=0.89;
+  const C=Math.max(60,Math.min(180,(1.5*L+5)/(1-Y)));
+  const Teff=C-L,greens={};
+  dirs.forEach(d=>{greens[d]=Math.max(10,Math.round((fr[d]/Math.max(Y,.001))*Teff));});
+  return{cycle:Math.round(C),greens};
+}
+
+function compDelay(t,v){
+  const cycle=Object.values(t).reduce((a,b)=>a+b,0)+Object.keys(t).length*4;
+  let tot=0,cnt=0;
+  Object.keys(t).forEach(d=>{
+    const g=t[d]||30,q=(v[d]||200)/3600,s=1800/3600;
+    const gr=g/Math.max(cycle,1),qr=Math.min(q/s,.95),den=2*(1-qr);
+    if(den<=0)return;tot+=cycle*Math.pow(1-gr,2)/den;cnt++;
+  });
+  return cnt?tot/cnt:40;
+}
+
+function runOpt(){
+  const j=JUNCTIONS.find(x=>x.id===curJunc);if(!j)return;
+  const h=curHour;
+  const sf=[.3,.2,.15,.1,.15,.4,.8,1,.9,.7,.6,.65,.7,.65,.6,.7,.85,1,.9,.75,.6,.5,.4,.35][h]||.5;
+  const vols={};
+  Object.entries(j.vol).forEach(([d,v])=>{vols[d]=Math.max(10,Math.round(v*sf*(0.85+rng(d.charCodeAt(0)+h)*.3)));});
+  const opt=websterOpt(vols,j.cycle);
+  const cur={};Object.keys(vols).forEach(d=>{cur[d]=Math.round(j.cycle/Object.keys(vols).length)-4;});
+  const cd=compDelay(cur,vols),od=compDelay(opt.greens,vols);
+  const dr=Math.max(0,(cd-od)/cd*100),tp=dr*0.65;
+  document.getElementById('opt-junc-name').textContent=j.name;
+  const sat=Object.values(vols).reduce((a,b)=>a+b,0)/4>500;
+  document.getElementById('opt-state').textContent=sat?'Oversaturated':'Undersaturated';
+  document.getElementById('opt-state').className='badge '+(sat?'b-red':'b-amber');
+  document.getElementById('opt-cycle').textContent='Cycle: '+opt.cycle+'s';
+  // Update signal displays
+  const dn={N:'NORTH',S:'SOUTH',E:'EAST',W:'WEST'};
+  Object.entries(opt.greens).forEach(([d,t])=>{const el=document.getElementById('st-'+d);if(el)el.textContent=t+'s';});
+  // Timing table
+  document.getElementById('timing-tbody').innerHTML=Object.entries(opt.greens).map(([d,o])=>{
+    const c=cur[d]||30,dl=o-c;
+    return`<tr><td class="d">${dn[d]||d}</td><td class="c">${c}s</td><td class="o">${o}s</td><td class="${dl>0?'p':dl<0?'n':''}">${dl>0?'+':''}${dl}s</td></tr>`;
+  }).join('');
+  // Metrics
+  const ic=dr>20?'#22c55e':dr>10?'#ffc95c':'#ff4060';
+  document.getElementById('opt-metrics').innerHTML=[
+    {v:`-${dr.toFixed(1)}%`,l:'Delay Cut',c:ic},
+    {v:`+${tp.toFixed(1)}%`,l:'Throughput',c:'#00d4b4'},
+    {v:`${opt.cycle}s`,l:'Opt. Cycle',c:'#f5a623'},
+    {v:`${cd.toFixed(0)}→${od.toFixed(0)}s`,l:'Avg Delay',c:'#b0c4d8'},
+  ].map(x=>`<div class="met-box"><div class="met-val" style="color:${x.c}">${x.v}</div><div class="met-lbl">${x.l}</div></div>`).join('');
+  const maxDir=Object.entries(opt.greens).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById('opt-reco').textContent=dr>25?`⚡ High impact: Prioritize ${dn[maxDir[0]]||maxDir[0]}-bound with ${maxDir[1]}s green. ${dr.toFixed(0)}% delay cut.`:dr>10?`✅ ${dr.toFixed(0)}% gain: extend ${dn[maxDir[0]]||maxDir[0]} phase to ${maxDir[1]}s.`:`ℹ️ Junction near-optimal. ${dr.toFixed(1)}% marginal gain available.`;
+  buildCycleDonut(opt.greens);
+  buildOptCompareChart(cd,od,tp);
+}
+
+function selAlgo(a,el){curAlgo=a;document.querySelectorAll('.opt-right-col [id^="alg-"]').forEach(x=>{x.style.background='var(--ink3)';x.style.borderColor='var(--wire)';});el.style.background='rgba(0,212,180,.06)';el.style.borderColor='rgba(0,212,180,.25)';runOpt();}
+
+function buildCycleDonut(greens){
+  const ctx=document.getElementById('cycle-donut');if(!ctx)return;
+  if(cycleDonut){cycleDonut.destroy();}
+  cycleDonut=new Chart(ctx,{type:'doughnut',data:{labels:['North','East','South','West'],datasets:[{data:Object.values(greens),backgroundColor:['rgba(34,197,94,.7)','rgba(0,212,180,.7)','rgba(245,166,35,.7)','rgba(59,130,246,.7)'],borderColor:['#22c55e','#00d4b4','#f5a623','#3b82f6'],borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{position:'bottom',labels:{color:'#6b8099',font:{family:'IBM Plex Mono',size:9},padding:5}}}}});
+}
+
+function buildOptCompareChart(cd=50,od=35,tp=10){
+  const ctx=document.getElementById('opt-chart');if(!ctx)return;
+  if(optChart){optChart.destroy();}
+  optChart=new Chart(ctx,{type:'bar',data:{labels:['Avg Delay (s)','Throughput Index','Queue (veh)'],
+    datasets:[
+      {label:'Before Opt',data:[cd,80,42],backgroundColor:'rgba(255,64,96,.6)',borderColor:'#ff4060',borderWidth:1,borderRadius:4},
+      {label:'After Opt',data:[od,80+tp,Math.max(5,38-tp)],backgroundColor:'rgba(34,197,94,.6)',borderColor:'#22c55e',borderWidth:1,borderRadius:4},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#6b8099',font:{family:'IBM Plex Mono',size:9}}}},
+      scales:{y:{grid:{color:'rgba(42,54,72,.4)'},ticks:{color:'#6b8099',font:{size:9}}},x:{grid:{display:false},ticks:{color:'#6b8099',font:{size:9}}}}}});
+}
+
+/* Signal simulation */
+const SIG_DIRS=['N','E','S','W'];
+function toggleSigSim(){
+  const btn=document.getElementById('sig-btn');
+  if(sigSimRunning){clearInterval(sigSimTimer);sigSimRunning=false;btn.textContent='▶ Simulate';SIG_DIRS.forEach(d=>document.getElementById('sig-'+d).className='sig-arm red-phase');}
+  else{sigSimRunning=true;btn.textContent='⏹ Stop';sigPhase=0;doSigCycle();sigSimTimer=setInterval(doSigCycle,1800);}
+}
+function doSigCycle(){SIG_DIRS.forEach(d=>document.getElementById('sig-'+d).className='sig-arm red-phase');document.getElementById('sig-'+SIG_DIRS[sigPhase%4]).className='sig-arm green-phase';sigPhase++;}
+
+/* ═══════════════════════════════════
+   INIT
+═══════════════════════════════════ */
+window.addEventListener('load',()=>{
+  initMap();
+  // Live refresh every 8 seconds
+  setInterval(()=>{
+    if(document.getElementById('p-map').classList.contains('active')){
+      if(showLayers.traffic)renderTraffic();
+      updateMapStats();
+    }
+  },8000);
+});
+</script>
+</body>
+</html>

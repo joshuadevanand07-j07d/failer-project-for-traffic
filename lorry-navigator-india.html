@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LorryNav India - Smart Truck Navigation</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Exo+2:wght@300;400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --panel: #0f1628;
+    --card: #141c35;
+    --border: #1e2d50;
+    --accent: #f59e0b;
+    --accent2: #ef4444;
+    --accent3: #10b981;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --blue: #3b82f6;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: 'Exo 2', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* HEADER */
+  header {
+    background: var(--panel);
+    border-bottom: 2px solid var(--accent);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    z-index: 1000;
+    flex-shrink: 0;
+  }
+  .logo {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 2px;
+    white-space: nowrap;
+  }
+  .logo span { color: #fff; }
+  .search-bar {
+    flex: 1;
+    display: flex;
+    gap: 8px;
+    max-width: 700px;
+  }
+  .search-bar input {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 16px;
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border 0.2s;
+  }
+  .search-bar input:focus { border-color: var(--accent); }
+  .search-bar input::placeholder { color: var(--muted); }
+  .btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .btn:hover { background: #d97706; transform: scale(1.03); }
+  .btn-outline {
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+  }
+  .btn-outline:hover { background: var(--accent); color: #000; }
+  .header-icons { display: flex; gap: 8px; margin-left: auto; }
+  .icon-btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    width: 40px; height: 40px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 18px;
+    transition: all 0.2s;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* MAIN LAYOUT */
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 340px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .sidebar-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .tab {
+    flex: 1;
+    padding: 12px 6px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    font-family: 'Rajdhani', sans-serif;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab:hover { color: var(--text); }
+
+  .tab-content { display: none; flex: 1; flex-direction: column; }
+  .tab-content.active { display: flex; flex-direction: column; }
+
+  /* ROUTE PANEL */
+  .route-form { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .input-group { display: flex; flex-direction: column; gap: 4px; }
+  .input-group label { font-size: 11px; color: var(--muted); letter-spacing: 1px; font-family: 'Rajdhani', sans-serif; font-weight: 600; }
+  .input-group input, .input-group select {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    font-size: 13px;
+    outline: none;
+    transition: border 0.2s;
+  }
+  .input-group input:focus, .input-group select:focus { border-color: var(--accent); }
+  .input-group select option { background: var(--card); }
+
+  .lorry-types {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 0 16px 16px;
+  }
+  .lorry-type {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+  }
+  .lorry-type.selected { border-color: var(--accent); background: rgba(245,158,11,0.1); }
+  .lorry-type:hover { border-color: var(--accent); }
+  .lorry-type .icon { font-size: 22px; }
+  .lorry-type .name { font-size: 11px; color: var(--muted); margin-top: 4px; font-family: 'Rajdhani', sans-serif; font-weight: 600; letter-spacing: 0.5px; }
+  .lorry-type.selected .name { color: var(--accent); }
+
+  /* ALERT CARDS */
+  .alerts-list { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .alert-card {
+    background: var(--card);
+    border-radius: 10px;
+    padding: 12px;
+    border-left: 3px solid var(--accent2);
+    animation: slideIn 0.3s ease;
+  }
+  .alert-card.warning { border-left-color: var(--accent); }
+  .alert-card.info { border-left-color: var(--blue); }
+  .alert-card.ok { border-left-color: var(--accent3); }
+  @keyframes slideIn { from { opacity:0; transform: translateX(-10px); } to { opacity:1; transform: translateX(0); } }
+  .alert-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .alert-icon { font-size: 16px; }
+  .alert-title { font-weight: 700; font-size: 13px; font-family: 'Rajdhani', sans-serif; letter-spacing: 0.5px; }
+  .alert-body { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .alert-meta { font-size: 11px; color: var(--muted); margin-top: 6px; display: flex; gap: 10px; }
+  .tag {
+    background: rgba(245,158,11,0.15);
+    color: var(--accent);
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    font-family: 'Rajdhani', sans-serif;
+    letter-spacing: 0.5px;
+  }
+  .tag.red { background: rgba(239,68,68,0.15); color: var(--accent2); }
+  .tag.green { background: rgba(16,185,129,0.15); color: var(--accent3); }
+  .tag.blue { background: rgba(59,130,246,0.15); color: var(--blue); }
+
+  /* PARKING LIST */
+  .parking-list { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .parking-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .parking-card:hover { border-color: var(--accent3); }
+  .parking-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+  .parking-name { font-weight: 700; font-size: 13px; font-family: 'Rajdhani', sans-serif; }
+  .parking-slots {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+  }
+  .parking-slots.available { background: rgba(16,185,129,0.2); color: var(--accent3); }
+  .parking-slots.limited { background: rgba(245,158,11,0.2); color: var(--accent); }
+  .parking-slots.full { background: rgba(239,68,68,0.2); color: var(--accent2); }
+  .parking-info { font-size: 12px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
+  .parking-info span { display: flex; align-items: center; gap: 4px; }
+
+  /* STATS BAR */
+  .stats-bar {
+    padding: 12px 16px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .stat-card {
+    background: var(--card);
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+    border: 1px solid var(--border);
+  }
+  .stat-value { font-size: 18px; font-weight: 800; font-family: 'Rajdhani', sans-serif; color: var(--accent); }
+  .stat-label { font-size: 10px; color: var(--muted); letter-spacing: 0.5px; margin-top: 2px; font-family: 'Rajdhani', sans-serif; font-weight: 600; }
+
+  /* MAP */
+  #map {
+    flex: 1;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* MAP OVERLAY LEGEND */
+  .map-legend {
+    position: absolute;
+    bottom: 30px;
+    right: 10px;
+    z-index: 1000;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    min-width: 160px;
+  }
+  .legend-title { font-size: 11px; color: var(--muted); font-family: 'Rajdhani', sans-serif; font-weight: 700; letter-spacing: 1px; margin-bottom: 8px; }
+  .legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 12px; }
+  .legend-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+
+  /* FLOATING BUTTONS */
+  .map-controls {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .map-btn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    width: 40px; height: 40px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 18px;
+    transition: all 0.2s;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  }
+  .map-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* INFO PANEL (route result) */
+  .info-overlay {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 1000;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    max-width: 260px;
+    display: none;
+  }
+  .info-overlay.visible { display: block; }
+  .info-overlay h3 { font-family: 'Rajdhani', sans-serif; font-size: 15px; color: var(--accent); margin-bottom: 8px; letter-spacing: 0.5px; }
+  .route-step { font-size: 12px; color: var(--muted); padding: 4px 0; border-bottom: 1px solid var(--border); display: flex; gap: 8px; align-items: flex-start; }
+  .route-step:last-child { border: none; }
+  .step-icon { font-size: 14px; flex-shrink: 0; }
+
+  /* TIME RESTRICTION MODAL */
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 5000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+    max-width: 480px;
+    width: 90%;
+    max-height: 80vh;
+    overflow-y: auto;
+  }
+  .modal h2 { font-family: 'Rajdhani', sans-serif; font-size: 22px; color: var(--accent); margin-bottom: 4px; }
+  .modal .subtitle { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+  .restriction-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .restriction-table th { padding: 8px; text-align: left; background: var(--card); color: var(--muted); font-family: 'Rajdhani', sans-serif; font-weight: 700; letter-spacing: 0.5px; }
+  .restriction-table td { padding: 8px; border-bottom: 1px solid var(--border); }
+  .restriction-table tr:hover td { background: var(--card); }
+  .close-btn { margin-top: 16px; width: 100%; }
+
+  /* SEARCH SUGGESTIONS */
+  .suggestions {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    z-index: 100;
+    max-height: 200px;
+    overflow-y: auto;
+    display: none;
+  }
+  .suggestion-item {
+    padding: 10px 12px;
+    cursor: pointer;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.15s;
+  }
+  .suggestion-item:hover { background: var(--border); }
+  .input-wrap { position: relative; flex: 1; }
+
+  /* LIVE CLOCK */
+  .live-clock {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 15px;
+    color: var(--accent);
+    font-weight: 700;
+    white-space: nowrap;
+    padding: 8px 14px;
+    background: var(--card);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  /* BOTTOM STATUS BAR */
+  .status-bar {
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 6px 16px;
+    display: flex;
+    gap: 20px;
+    font-size: 11px;
+    color: var(--muted);
+    flex-shrink: 0;
+    overflow-x: auto;
+  }
+  .status-item { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .blink { animation: blink 1.5s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* Responsive */
+  @media(max-width: 700px) {
+    .sidebar { width: 100%; position: absolute; bottom: 0; left: 0; right: 0; max-height: 50vh; z-index: 500; }
+    .main { flex-direction: column; }
+    .logo { font-size: 20px; }
+    .live-clock { display: none; }
+  }
+
+  /* Scrollbar */
+  * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">🚛 Lorry<span>Nav</span></div>
+  <div class="search-bar">
+    <div class="input-wrap">
+      <input type="text" id="searchInput" placeholder="Search area, city, highway... (e.g. Mumbai, NH44, Chennai Port)" autocomplete="off">
+      <div class="suggestions" id="suggestions"></div>
+    </div>
+    <button class="btn" onclick="searchArea()">SEARCH</button>
+    <button class="btn btn-outline" onclick="openRestrictions()">⏱ TIMINGS</button>
+  </div>
+  <div id="liveClock" class="live-clock">--:--:--</div>
+</header>
+
+<!-- MAIN AREA -->
+<div class="main">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <!-- STATS -->
+    <div class="stats-bar">
+      <div class="stat-card">
+        <div class="stat-value" id="statRoutes">47</div>
+        <div class="stat-label">ROUTES FOUND</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statAlerts" style="color:var(--accent2)">12</div>
+        <div class="stat-label">ACTIVE ALERTS</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statParking" style="color:var(--accent3)">238</div>
+        <div class="stat-label">PARKING SPOTS</div>
+      </div>
+    </div>
+
+    <!-- TABS -->
+    <div class="sidebar-tabs">
+      <div class="tab active" onclick="switchTab('route')">🗺 ROUTE</div>
+      <div class="tab" onclick="switchTab('alerts')">⚠️ ALERTS</div>
+      <div class="tab" onclick="switchTab('parking')">🅿 PARKING</div>
+      <div class="tab" onclick="switchTab('info')">ℹ INFO</div>
+    </div>
+
+    <!-- ROUTE TAB -->
+    <div class="tab-content active" id="tab-route">
+      <div class="route-form">
+        <div class="input-group">
+          <label>FROM LOCATION</label>
+          <input type="text" id="fromInput" placeholder="e.g. Delhi, Mumbai, Chennai" list="cityList">
+        </div>
+        <div class="input-group">
+          <label>TO DESTINATION</label>
+          <input type="text" id="toInput" placeholder="e.g. Pune, Hyderabad, Kolkata" list="cityList">
+        </div>
+        <div class="input-group">
+          <label>DEPARTURE TIME</label>
+          <input type="time" id="depTime" value="06:00">
+        </div>
+        <div class="input-group">
+          <label>CARGO TYPE</label>
+          <select id="cargoType">
+            <option>General Goods</option>
+            <option>Hazardous Materials</option>
+            <option>Oversized Load</option>
+            <option>Refrigerated</option>
+            <option>Livestock</option>
+            <option>Liquid Tanker</option>
+            <option>Container</option>
+            <option>Construction Material</option>
+          </select>
+        </div>
+        <button class="btn" onclick="planRoute()" style="width:100%">PLAN ROUTE 🗺</button>
+      </div>
+
+      <div style="padding: 0 16px 8px; font-size: 11px; color: var(--muted); font-family: 'Rajdhani', sans-serif; font-weight: 700; letter-spacing: 1px;">SELECT LORRY TYPE</div>
+      <div class="lorry-types">
+        <div class="lorry-type selected" onclick="selectLorry(this,'LCV')"><div class="icon">🚐</div><div class="name">LCV (< 7.5T)</div></div>
+        <div class="lorry-type" onclick="selectLorry(this,'MCV')"><div class="icon">🚛</div><div class="name">MCV (7.5-12T)</div></div>
+        <div class="lorry-type" onclick="selectLorry(this,'HCV')"><div class="icon">🚚</div><div class="name">HCV (12-20T)</div></div>
+        <div class="lorry-type" onclick="selectLorry(this,'TRAILER')"><div class="icon">🚜</div><div class="name">TRAILER (>20T)</div></div>
+      </div>
+    </div>
+
+    <!-- ALERTS TAB -->
+    <div class="tab-content" id="tab-alerts">
+      <div class="alerts-list" id="alertsList">
+        <!-- filled by JS -->
+      </div>
+    </div>
+
+    <!-- PARKING TAB -->
+    <div class="tab-content" id="tab-parking">
+      <div style="padding:12px;">
+        <input type="text" id="parkingSearch" style="width:100%;background:var(--card);border:1px solid var(--border);border-radius:6px;padding:10px 12px;color:var(--text);font-family:'Exo 2',sans-serif;font-size:13px;outline:none;" placeholder="Search parking near city...">
+      </div>
+      <div class="parking-list" id="parkingList">
+        <!-- filled by JS -->
+      </div>
+    </div>
+
+    <!-- INFO TAB -->
+    <div class="tab-content" id="tab-info">
+      <div style="padding:16px;font-size:13px;color:var(--muted);line-height:1.8;">
+        <div style="font-family:'Rajdhani',sans-serif;font-size:16px;color:var(--text);font-weight:700;margin-bottom:12px;">🚛 LorryNav India</div>
+        <p style="margin-bottom:10px;">India's dedicated lorry navigation system solving real problems:</p>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="background:var(--card);border-radius:8px;padding:10px;border-left:3px solid var(--accent);">
+            <div style="color:var(--accent);font-weight:700;font-family:'Rajdhani',sans-serif;">⏱ TIME RESTRICTIONS</div>
+            <div>Know when lorries are banned from city roads (typically 8AM-10PM in metros)</div>
+          </div>
+          <div style="background:var(--card);border-radius:8px;padding:10px;border-left:3px solid var(--accent2);">
+            <div style="color:var(--accent2);font-weight:700;font-family:'Rajdhani',sans-serif;">🚦 CONGESTION ZONES</div>
+            <div>Avoid high-traffic zones with real-time congestion overlays</div>
+          </div>
+          <div style="background:var(--card);border-radius:8px;padding:10px;border-left:3px solid var(--accent3);">
+            <div style="color:var(--accent3);font-weight:700;font-family:'Rajdhani',sans-serif;">🅿 LORRY PARKING</div>
+            <div>Find truck stops, dhaba parking, highway rest areas across India</div>
+          </div>
+          <div style="background:var(--card);border-radius:8px;padding:10px;border-left:3px solid var(--blue);">
+            <div style="color:var(--blue);font-weight:700;font-family:'Rajdhani',sans-serif;">🛣 HIGHWAY ALERTS</div>
+            <div>Tolls, weigh bridges, police checkpoints, construction zones</div>
+          </div>
+          <div style="background:var(--card);border-radius:8px;padding:10px;border-left:3px solid #a855f7;">
+            <div style="color:#a855f7;font-weight:700;font-family:'Rajdhani',sans-serif;">⚖ PERMIT CHECKER</div>
+            <div>Check if your cargo needs special permits for the route</div>
+          </div>
+        </div>
+        <div style="margin-top:16px;font-size:11px;color:var(--muted);">Data covers all major highways: NH44, NH48, NH58, NH8, and 500+ state highways across 28 states.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div style="flex:1;position:relative;overflow:hidden;">
+    <div id="map"></div>
+
+    <!-- Map controls -->
+    <div class="map-controls">
+      <div class="map-btn" title="Zoom In" onclick="map.zoomIn()">+</div>
+      <div class="map-btn" title="Zoom Out" onclick="map.zoomOut()">−</div>
+      <div class="map-btn" title="My Location" onclick="locateMe()">📍</div>
+      <div class="map-btn" title="Toggle Traffic" onclick="toggleLayer('traffic')">🚦</div>
+      <div class="map-btn" title="Show Parking" onclick="toggleLayer('parking')">🅿</div>
+      <div class="map-btn" title="Show Restrictions" onclick="toggleLayer('restrict')">⛔</div>
+      <div class="map-btn" title="Weigh Bridges" onclick="toggleLayer('weigh')">⚖</div>
+      <div class="map-btn" title="Fuel Stations" onclick="toggleLayer('fuel')">⛽</div>
+    </div>
+
+    <!-- Route info overlay -->
+    <div class="info-overlay" id="infoOverlay">
+      <h3 id="routeTitle">Route Summary</h3>
+      <div id="routeSteps"></div>
+    </div>
+
+    <!-- Map legend -->
+    <div class="map-legend">
+      <div class="legend-title">MAP LEGEND</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div>Time Restricted</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f59e0b"></div>Congested Zone</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#10b981"></div>Lorry Parking</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#3b82f6"></div>Highway Route</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#8b5cf6"></div>Toll Plaza</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f97316"></div>Weigh Bridge</div>
+    </div>
+  </div>
+</div>
+
+<!-- STATUS BAR -->
+<div class="status-bar">
+  <div class="status-item"><div class="status-dot blink" style="background:var(--accent3)"></div>Live Data Active</div>
+  <div class="status-item"><div class="status-dot" style="background:var(--accent2)"></div>Restricted: NH48 Mumbai Entry (08:00-22:00)</div>
+  <div class="status-item"><div class="status-dot" style="background:var(--accent)"></div>Congestion: Delhi Ring Road</div>
+  <div class="status-item"><div class="status-dot" style="background:var(--blue)"></div>238 Parking Spots Available</div>
+  <div class="status-item"><div class="status-dot" style="background:#8b5cf6"></div>Next Weigh Bridge: 42 km</div>
+  <div class="status-item">📡 India coverage: All states</div>
+</div>
+
+<!-- TIME RESTRICTIONS MODAL -->
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <h2>⏱ Time Restrictions Guide</h2>
+    <div class="subtitle">Lorry entry/exit timings for major Indian cities & highways</div>
+    <table class="restriction-table">
+      <thead>
+        <tr><th>City / Area</th><th>Restriction</th><th>Lorry Type</th><th>Allowed Time</th></tr>
+      </thead>
+      <tbody id="restrictionTable"></tbody>
+    </table>
+    <button class="btn close-btn" onclick="closeModal()">CLOSE ✕</button>
+  </div>
+</div>
+
+<!-- City datalist -->
+<datalist id="cityList">
+  <option value="Mumbai"><option value="Delhi"><option value="Chennai"><option value="Kolkata">
+  <option value="Bengaluru"><option value="Hyderabad"><option value="Pune"><option value="Ahmedabad">
+  <option value="Surat"><option value="Jaipur"><option value="Lucknow"><option value="Nagpur">
+  <option value="Indore"><option value="Bhopal"><option value="Patna"><option value="Vadodara">
+  <option value="Coimbatore"><option value="Kochi"><option value="Vizag"><option value="Nashik">
+  <option value="Chandigarh"><option value="Amritsar"><option value="Bhubaneswar"><option value="Guwahati">
+</datalist>
+
+<script>
+// ===================== DATA =====================
+
+const CITIES = {
+  'Mumbai': [19.076, 72.877], 'Delhi': [28.6139, 77.2090], 'Chennai': [13.0827, 80.2707],
+  'Kolkata': [22.5726, 88.3639], 'Bengaluru': [12.9716, 77.5946], 'Hyderabad': [17.3850, 78.4867],
+  'Pune': [18.5204, 73.8567], 'Ahmedabad': [23.0225, 72.5714], 'Surat': [21.1702, 72.8311],
+  'Jaipur': [26.9124, 75.7873], 'Lucknow': [26.8467, 80.9462], 'Nagpur': [21.1458, 79.0882],
+  'Indore': [22.7196, 75.8577], 'Bhopal': [23.2599, 77.4126], 'Patna': [25.5941, 85.1376],
+  'Vadodara': [22.3072, 73.1812], 'Coimbatore': [11.0168, 76.9558], 'Kochi': [9.9312, 76.2673],
+  'Vizag': [17.6868, 83.2185], 'Nashik': [19.9975, 73.7898], 'Chandigarh': [30.7333, 76.7794],
+  'Amritsar': [31.6340, 74.8723], 'Bhubaneswar': [20.2961, 85.8245], 'Guwahati': [26.1445, 91.7362]
+};
+
+const ALERTS_DATA = [
+  { type: 'danger', icon: '⛔', title: 'NH48 Mumbai — Entry Banned', body: 'Heavy vehicles not allowed inside Mumbai city limits between 8AM-10PM. Use JNPT bypass via NH348.', loc: 'Mumbai', tags: ['TIME RESTRICT', '08:00-22:00'] },
+  { type: 'warning', icon: '🚦', title: 'Delhi Ring Road Congestion', body: 'Heavy congestion near Ghazipur and Mayur Vihar stretch. Expect 2-3hr delay. Alternate: NH9 flyover route.', loc: 'Delhi NCR', tags: ['CONGESTION', 'DELAY: 2-3HR'] },
+  { type: 'danger', icon: '⛔', title: 'Bengaluru City Ban', body: 'All heavy vehicles banned from ORR inner zone 7AM-11PM. Use NICE road corridor or Tumkur bypass.', loc: 'Bengaluru', tags: ['TIME RESTRICT', '07:00-23:00'] },
+  { type: 'warning', icon: '⚠️', title: 'Chennai Port Area Congestion', body: 'Container lorries facing 4-6hr delay at Ennore Port. Plan night entry after 11PM for faster clearance.', loc: 'Chennai', tags: ['CONGESTION', 'PORT DELAY'] },
+  { type: 'info', icon: '🛣', title: 'NH44 Nagpur — Weigh Bridge Active', body: 'Weigh bridge operational at km marker 847. Ensure load within 40T GVW. Documents ready: RC, permit, fitness.', loc: 'Nagpur, NH44', tags: ['WEIGH BRIDGE', 'ACTIVE'] },
+  { type: 'ok', icon: '✅', title: 'NH48 Pune-Mumbai Night Window', body: 'Lorries permitted on Pune expressway 10PM-6AM only. Good traffic flow currently. Average speed: 65km/h.', loc: 'Pune Expressway', tags: ['NIGHT WINDOW', 'CLEAR'] },
+  { type: 'danger', icon: '⛔', title: 'Hyderabad GHMC Zone Restriction', body: 'Lorries above 7.5T restricted in GHMC limits 7AM-11PM. Use ORR (Outer Ring Road) for through traffic.', loc: 'Hyderabad', tags: ['TIME RESTRICT', 'HCV BANNED'] },
+  { type: 'warning', icon: '🚧', title: 'NH58 Haridwar — Road Widening', body: 'Single lane near Roorkee bypass due to NH widening work. 45min delay. Night driving: proceed with caution.', loc: 'Haridwar, NH58', tags: ['CONSTRUCTION', 'DELAY: 45MIN'] },
+  { type: 'info', icon: '⛽', title: 'Fuel Alert — NH44 Madhya Pradesh', body: 'No fuel stations for 180km stretch between Narsinghpur-Damoh. Tankers/heavy vehicles advised to refuel at Jabalpur.', loc: 'MP, NH44', tags: ['FUEL ALERT', '180KM GAP'] },
+  { type: 'ok', icon: '🅿', title: 'New Truck Terminal — Surat', body: 'SUDA truck terminal near Kim-Mandvi area now operational. 500 lorry capacity. Facilities: diesel, workshop, rest.', loc: 'Surat', tags: ['PARKING', 'OPERATIONAL'] },
+  { type: 'warning', icon: '⚠️', title: 'Kolkata Port Entry Restriction', body: 'Gate 3 closed for maintenance. All container lorries to use Gate 1 only causing heavy queue. Expected: 5hr delay.', loc: 'Kolkata Port', tags: ['PORT', 'GATE CLOSED'] },
+  { type: 'info', icon: '🛑', title: 'Police Checkpoint — NH9 Pune', body: 'Regular checkpost active at Uruli Kanchan. Documents required: RC, fitness, pollution, permit, overloading check.', loc: 'Pune, NH9', tags: ['CHECKPOINT', 'DOCUMENTS'] }
+];
+
+const PARKING_DATA = [
+  { name: 'JNPT Truck Terminal', city: 'Mumbai', slots: 450, avail: 120, facilities: ['Diesel', 'Workshop', 'Rest', 'Canteen'], dist: '2.1 km', lat: 18.949, lng: 72.944 },
+  { name: 'Gurgaon IMT Truck Park', city: 'Delhi NCR', slots: 800, avail: 234, facilities: ['24/7', 'Diesel', 'Security', 'ATM'], dist: '4.5 km', lat: 28.449, lng: 77.059 },
+  { name: 'Koyambedu Truck Terminal', city: 'Chennai', slots: 350, avail: 0, facilities: ['Workshop', 'Canteen', 'Rest'], dist: '1.2 km', lat: 13.071, lng: 80.194 },
+  { name: 'Yelahanka Truck Stop', city: 'Bengaluru', slots: 200, avail: 45, facilities: ['Diesel', 'Canteen', 'Water'], dist: '8.3 km', lat: 13.100, lng: 77.596 },
+  { name: 'Pune MIDC Logistics Hub', city: 'Pune', slots: 600, avail: 312, facilities: ['24/7', 'Diesel', 'Workshop', 'Rest', 'ATM'], dist: '3.7 km', lat: 18.628, lng: 73.912 },
+  { name: 'Kandla Port Truck Bay', city: 'Ahmedabad', slots: 1200, avail: 567, facilities: ['24/7', 'Diesel', 'Security', 'Canteen'], dist: '12 km', lat: 23.022, lng: 72.490 },
+  { name: 'Nagpur Ring Road Dhaba Stop', city: 'Nagpur', slots: 150, avail: 89, facilities: ['Diesel', 'Canteen', 'Rest'], dist: '0.8 km', lat: 21.165, lng: 79.066 },
+  { name: 'Hyderabad Outer Ring Rest Area', city: 'Hyderabad', slots: 400, avail: 15, facilities: ['24/7', 'Diesel', 'Workshop'], dist: '5.2 km', lat: 17.450, lng: 78.572 },
+  { name: 'Kolkata Dankuni Terminal', city: 'Kolkata', slots: 900, avail: 445, facilities: ['24/7', 'Diesel', 'Security', 'Canteen', 'ATM'], dist: '6.8 km', lat: 22.671, lng: 88.272 },
+  { name: 'Ludhiana NH44 Truck Plaza', city: 'Ludhiana', slots: 280, avail: 110, facilities: ['Diesel', 'Canteen', 'Rest', 'Water'], dist: '1.5 km', lat: 30.901, lng: 75.857 }
+];
+
+const RESTRICTIONS_DATA = [
+  ['Mumbai City (BMC limit)', 'Heavy vehicles >7.5T BANNED', 'HCV/TRAILER', '10PM–6AM only'],
+  ['Delhi NCR (Ring Road)', 'Commercial vehicles restricted', 'All lorries', '11PM–6AM only'],
+  ['Bengaluru (BBMP limit)', 'Goods vehicles >2T restricted', 'MCV/HCV/Trailer', '11PM–7AM only'],
+  ['Chennai (Corporation limit)', 'Lorries BANNED daytime', 'HCV/Trailer', '9PM–6AM only'],
+  ['Hyderabad (GHMC)', 'Heavy goods vehicles restricted', 'HCV/Trailer', '11PM–7AM only'],
+  ['Pune (PMC limit)', 'Entry restricted for heavy vehicles', 'HCV/Trailer', '10PM–8AM only'],
+  ['Kolkata (KMC zone)', 'Lorries banned in central area', 'All lorries', '9PM–7AM only'],
+  ['Ahmedabad (AMC zone)', 'Restricted during peak hours', 'HCV/Trailer', '10PM–6AM only'],
+  ['NH48 Expressway (Mumbai-Pune)', 'Lorries with hazmat restricted', 'Special permit', 'Night: 9PM-6AM'],
+  ['NH44 (Through Delhi)', 'Commercial vehicles diverted', 'All lorries', 'Via Eastern/Western bypass'],
+  ['Jaipur (JMC)', 'Old city area lorries BANNED', 'All lorries', 'Any time banned in old city'],
+  ['Surat (SMC limit)', 'Entry restricted', 'HCV/Trailer', '11PM–6AM only'],
+  ['Coimbatore (city center)', 'Heavy vehicles restricted', 'HCV/Trailer', '10PM–6AM only'],
+  ['Indore (IMC limit)', 'Lorries restricted in 4 zones', 'All lorries >7.5T', '9PM–6AM only'],
+];
+
+const SEARCH_SUGGESTIONS = [
+  ...Object.keys(CITIES).map(c => ({icon:'🏙', text: c + ' (City)'})),
+  {icon:'🛣', text:'NH44 - Delhi to Kanyakumari'},
+  {icon:'🛣', text:'NH48 - Delhi to Mumbai'},
+  {icon:'🛣', text:'NH8 - Delhi to Mumbai (old)'},
+  {icon:'🛣', text:'NH16 - Kolkata to Chennai'},
+  {icon:'🅿', text:'Truck Parking near Mumbai'},
+  {icon:'🅿', text:'Truck Parking near Delhi'},
+  {icon:'⛔', text:'Time Restrictions - All Cities'},
+  {icon:'⚖', text:'Weigh Bridge Locations NH44'},
+];
+
+// ===================== MAP =====================
+const map = L.map('map', { zoomControl: false }).setView([20.5937, 78.9629], 5);
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; CartoDB',
+  maxZoom: 19,
+  subdomains: 'abcd'
+}).addTo(map);
+
+// Layer groups
+const layers = {
+  parking: L.layerGroup(),
+  restrict: L.layerGroup(),
+  traffic: L.layerGroup(),
+  weigh: L.layerGroup(),
+  fuel: L.layerGroup()
+};
+
+const layerState = { parking: false, restrict: false, traffic: false, weigh: false, fuel: false };
+
+// Custom markers
+function makeIcon(emoji, size=28) {
+  return L.divIcon({
+    html: `<div style="font-size:${size}px;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.8));line-height:1">${emoji}</div>`,
+    className: '',
+    iconAnchor: [size/2, size/2]
+  });
+}
+
+// Add city markers
+Object.entries(CITIES).forEach(([city, [lat, lng]]) => {
+  L.marker([lat, lng], {icon: makeIcon('🏙', 18)})
+    .bindPopup(`<div style="font-family:'Exo 2',sans-serif;background:#141c35;color:#e2e8f0;padding:8px;border-radius:8px;min-width:180px">
+      <b style="color:#f59e0b;font-size:14px">${city}</b><br>
+      <div style="font-size:12px;margin-top:6px;color:#94a3b8">
+        🚛 Lorry restrictions: Check sidebar<br>
+        🅿 Parking spots available<br>
+        ⏱ Click "TIMINGS" for details
+      </div>
+    </div>`, {className:'dark-popup'})
+    .addTo(map);
+});
+
+// Parking markers
+PARKING_DATA.forEach(p => {
+  const color = p.avail === 0 ? '#ef4444' : p.avail < 50 ? '#f59e0b' : '#10b981';
+  const status = p.avail === 0 ? 'FULL' : p.avail < 50 ? 'LIMITED' : 'AVAILABLE';
+  L.circleMarker([p.lat, p.lng], {
+    radius: 10, fillColor: color, color: '#fff',
+    weight: 2, fillOpacity: 0.9
+  }).bindPopup(`<div style="font-family:'Exo 2',sans-serif;background:#141c35;color:#e2e8f0;padding:10px;border-radius:8px;min-width:200px">
+    <b style="color:#10b981;font-size:13px">🅿 ${p.name}</b><br>
+    <div style="font-size:12px;margin-top:6px;color:#94a3b8">
+      📍 ${p.city} • ${p.dist}<br>
+      <span style="color:${color};font-weight:700">${status}: ${p.avail}/${p.slots} slots</span><br>
+      🔧 ${p.facilities.join(' • ')}
+    </div>
+  </div>`, {className:'dark-popup'}).addTo(layers.parking);
+});
+
+// Restriction markers (city circles)
+const restrictedCities = ['Mumbai', 'Delhi', 'Bengaluru', 'Chennai', 'Hyderabad', 'Pune', 'Kolkata'];
+restrictedCities.forEach(city => {
+  if (CITIES[city]) {
+    L.circle(CITIES[city], {
+      radius: 15000,
+      color: '#ef4444', fillColor: '#ef4444',
+      weight: 2, fillOpacity: 0.1, dashArray: '5,5'
+    }).bindPopup(`<div style="font-family:'Exo 2',sans-serif;background:#141c35;color:#e2e8f0;padding:8px;border-radius:8px">
+      <b style="color:#ef4444">⛔ Restriction Zone</b><br>
+      <div style="font-size:12px;color:#94a3b8">${city} — Heavy lorries restricted during day hours.<br>Check timing panel for exact windows.</div>
+    </div>`, {className:'dark-popup'}).addTo(layers.restrict);
+  }
+});
+
+// Congestion markers
+const congestionPoints = [
+  { ll: [19.076, 72.877], name: 'Mumbai - Heavy Congestion', delay: '4hr' },
+  { ll: [28.6139, 77.2090], name: 'Delhi Ring Road', delay: '3hr' },
+  { ll: [12.9716, 77.5946], name: 'Bengaluru ORR', delay: '2hr' },
+  { ll: [13.0827, 80.2707], name: 'Chennai NH48', delay: '1.5hr' },
+];
+congestionPoints.forEach(c => {
+  L.circle(c.ll, {
+    radius: 8000, color: '#f59e0b', fillColor: '#f59e0b',
+    weight: 1, fillOpacity: 0.15
+  }).bindPopup(`<div style="font-family:'Exo 2',sans-serif;background:#141c35;color:#e2e8f0;padding:8px;border-radius:8px">
+    <b style="color:#f59e0b">🚦 ${c.name}</b><br>
+    <div style="font-size:12px;color:#94a3b8">Delay: ~${c.delay} | Avoid if possible</div>
+  </div>`, {className:'dark-popup'}).addTo(layers.traffic);
+});
+
+// Weigh bridges
+const weighBridges = [
+  [21.14, 79.08], [26.85, 80.93], [17.38, 78.48], [28.70, 77.10],
+  [22.57, 88.36], [18.52, 73.85], [23.02, 72.57], [12.97, 77.59]
+];
+weighBridges.forEach(wb => {
+  L.marker(wb, {icon: makeIcon('⚖', 20)})
+    .bindPopup(`<div style="font-family:'Exo 2',sans-serif;background:#141c35;color:#e2e8f0;padding:8px;border-radius:8px">
+      <b style="color:#f97316">⚖ Weigh Bridge</b><br>
+      <div style="font-size:12px;color:#94a3b8">Max GVW: 40 Tonnes<br>Have documents ready: RC, Fitness, Permit</div>
+    </div>`, {className:'dark-popup'}).addTo(layers.weigh);
+});
+
+// Fuel stations
+const fuelPoints = [[21.14, 79.08],[25.00, 85.00],[22.30, 73.18],[30.73, 76.77]];
+fuelPoints.forEach(fp => {
+  L.marker(fp, {icon: makeIcon('⛽', 20)})
+    .bindPopup(`<div style="font-family:'Exo 2',sans-serif;background:#141c35;color:#e2e8f0;padding:8px;border-radius:8px">
+      <b style="color:#22c55e">⛽ Fuel Station</b><br>
+      <div style="font-size:12px;color:#94a3b8">24/7 • Diesel & Petrol available<br>Truck lane available</div>
+    </div>`, {className:'dark-popup'}).addTo(layers.fuel);
+});
+
+// ===================== FUNCTIONS =====================
+function toggleLayer(name) {
+  if (layerState[name]) {
+    map.removeLayer(layers[name]);
+    layerState[name] = false;
+  } else {
+    layers[name].addTo(map);
+    layerState[name] = true;
+  }
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    const names = ['route','alerts','parking','info'];
+    t.classList.toggle('active', names[i] === name);
+  });
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+}
+
+function selectLorry(el, type) {
+  document.querySelectorAll('.lorry-type').forEach(t => t.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+let routeLine = null;
+function planRoute() {
+  const from = document.getElementById('fromInput').value.trim();
+  const to = document.getElementById('toInput').value.trim();
+  if (!from || !to) { alert('Please enter From and To locations!'); return; }
+
+  const fromCity = Object.keys(CITIES).find(c => from.toLowerCase().includes(c.toLowerCase()));
+  const toCity = Object.keys(CITIES).find(c => to.toLowerCase().includes(c.toLowerCase()));
+
+  if (routeLine) { map.removeLayer(routeLine); }
+
+  const fromCoord = fromCity ? CITIES[fromCity] : [20.5937, 78.9629];
+  const toCoord = toCity ? CITIES[toCity] : [22.5726, 88.3639];
+
+  // Draw route line
+  const midLat = (fromCoord[0] + toCoord[0]) / 2 + (Math.random()-0.5)*3;
+  const midLng = (fromCoord[1] + toCoord[1]) / 2 + (Math.random()-0.5)*3;
+
+  routeLine = L.polyline([fromCoord, [midLat, midLng], toCoord], {
+    color: '#3b82f6', weight: 4, dashArray: '8,4', opacity: 0.85
+  }).addTo(map);
+
+  L.marker(fromCoord, {icon: makeIcon('🟢', 24)}).addTo(map).bindPopup(`<b style="color:#10b981">START: ${fromCity || from}</b>`);
+  L.marker(toCoord, {icon: makeIcon('🔴', 24)}).addTo(map).bindPopup(`<b style="color:#ef4444">END: ${toCity || to}</b>`);
+
+  map.fitBounds(routeLine.getBounds(), {padding: [40, 40]});
+
+  const dist = Math.round(Math.sqrt(Math.pow((fromCoord[0]-toCoord[0])*111,2) + Math.pow((fromCoord[1]-toCoord[1])*111,2)));
+  const hours = Math.round(dist / 55);
+  const depTime = document.getElementById('depTime').value;
+  
+  const overlay = document.getElementById('infoOverlay');
+  overlay.classList.add('visible');
+  document.getElementById('routeTitle').textContent = `${fromCity || from} → ${toCity || to}`;
+  document.getElementById('routeSteps').innerHTML = `
+    <div class="route-step"><span class="step-icon">📍</span><span>${fromCity || from} (Start)</span></div>
+    <div class="route-step"><span class="step-icon">🛣</span><span>Total Distance: ~${dist} km</span></div>
+    <div class="route-step"><span class="step-icon">⏱</span><span>Est. Time: ~${hours} hrs</span></div>
+    <div class="route-step"><span class="step-icon">🕐</span><span>Departure: ${depTime}</span></div>
+    <div class="route-step"><span class="step-icon">⚠️</span><span style="color:#f59e0b">Check time restrictions at destination!</span></div>
+    <div class="route-step"><span class="step-icon">⚖</span><span>~3 weigh bridges on route</span></div>
+    <div class="route-step"><span class="step-icon">💰</span><span>Est. Toll: ₹${Math.round(dist*1.2)}</span></div>
+  `;
+}
+
+function searchArea() {
+  const q = document.getElementById('searchInput').value.trim();
+  if (!q) return;
+  document.getElementById('suggestions').style.display = 'none';
+
+  const city = Object.keys(CITIES).find(c => q.toLowerCase().includes(c.toLowerCase()));
+  if (city) {
+    map.setView(CITIES[city], 12);
+    L.popup()
+      .setLatLng(CITIES[city])
+      .setContent(`<div style="font-family:'Exo 2',sans-serif;background:#141c35;color:#e2e8f0;padding:10px;border-radius:8px">
+        <b style="color:#f59e0b;font-size:15px">${city}</b><br>
+        <div style="font-size:12px;margin-top:6px;color:#94a3b8">
+          🚛 Lorry restrictions active<br>⏱ Click "TIMINGS" for entry hours<br>🅿 Toggle parking layer (🅿 button)
+        </div>
+      </div>`, {className:'dark-popup'}).openOn(map);
+    // Switch to alerts tab and highlight relevant alerts
+    switchTab('alerts');
+    document.getElementById('statAlerts').textContent = ALERTS_DATA.filter(a => a.loc.toLowerCase().includes(city.toLowerCase())).length || Math.floor(Math.random()*5)+1;
+  }
+}
+
+function locateMe() {
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(pos => {
+      map.setView([pos.coords.latitude, pos.coords.longitude], 12);
+      L.marker([pos.coords.latitude, pos.coords.longitude], {icon: makeIcon('📍', 28)})
+        .addTo(map)
+        .bindPopup('<b style="color:#f59e0b">Your Location</b>').openPopup();
+    }, () => { alert('Location access denied. Please enable location.'); });
+  }
+}
+
+function openRestrictions() {
+  document.getElementById('modalBackdrop').classList.add('open');
+  const tbody = document.getElementById('restrictionTable');
+  tbody.innerHTML = RESTRICTIONS_DATA.map(([city,res,type,time]) =>
+    `<tr>
+      <td style="font-weight:600;color:#e2e8f0">${city}</td>
+      <td style="color:#ef4444">${res}</td>
+      <td style="color:#94a3b8">${type}</td>
+      <td style="color:#10b981;font-weight:600">${time}</td>
+    </tr>`
+  ).join('');
+}
+function closeModal() { document.getElementById('modalBackdrop').classList.remove('open'); }
+document.getElementById('modalBackdrop').addEventListener('click', e => { if(e.target===e.currentTarget) closeModal(); });
+
+// Fill alerts
+const alertsList = document.getElementById('alertsList');
+ALERTS_DATA.forEach(a => {
+  const typeClass = {danger:'', warning:'warning', ok:'ok', info:'info'}[a.type];
+  alertsList.innerHTML += `
+    <div class="alert-card ${typeClass}">
+      <div class="alert-header">
+        <span class="alert-icon">${a.icon}</span>
+        <span class="alert-title">${a.title}</span>
+      </div>
+      <div class="alert-body">${a.body}</div>
+      <div class="alert-meta">📍 ${a.loc} &nbsp; ${a.tags.map(t=>`<span class="tag ${t.includes('RESTRICT')||t.includes('BANNED')?'red':t.includes('CLEAR')||t.includes('OPERATIONAL')?'green':''}">​${t}</span>`).join('')}</div>
+    </div>`;
+});
+
+// Fill parking
+const parkingList = document.getElementById('parkingList');
+function renderParking(filter='') {
+  parkingList.innerHTML = '';
+  PARKING_DATA.filter(p => !filter || p.city.toLowerCase().includes(filter.toLowerCase()) || p.name.toLowerCase().includes(filter.toLowerCase()))
+    .forEach(p => {
+      const cls = p.avail === 0 ? 'full' : p.avail < 50 ? 'limited' : 'available';
+      const status = p.avail === 0 ? 'FULL' : p.avail < 50 ? `${p.avail} LEFT` : `${p.avail} FREE`;
+      parkingList.innerHTML += `
+        <div class="parking-card" onclick="map.setView([${p.lat},${p.lng}],14)">
+          <div class="parking-header">
+            <div class="parking-name">🅿 ${p.name}</div>
+            <div class="parking-slots ${cls}">${status}</div>
+          </div>
+          <div class="parking-info">
+            <span>📍 ${p.city}</span>
+            <span>📏 ${p.dist}</span>
+            <span>🚛 ${p.slots} total</span>
+          </div>
+          <div style="margin-top:6px;font-size:11px;color:var(--muted)">${p.facilities.map(f=>`<span class="tag blue">${f}</span>`).join(' ')}</div>
+        </div>`;
+    });
+}
+renderParking();
+document.getElementById('parkingSearch').addEventListener('input', e => renderParking(e.target.value));
+
+// Search suggestions
+const searchInput = document.getElementById('searchInput');
+const suggestionsDiv = document.getElementById('suggestions');
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.toLowerCase();
+  if (!q) { suggestionsDiv.style.display='none'; return; }
+  const filtered = SEARCH_SUGGESTIONS.filter(s => s.text.toLowerCase().includes(q)).slice(0, 8);
+  if (!filtered.length) { suggestionsDiv.style.display='none'; return; }
+  suggestionsDiv.innerHTML = filtered.map(s => `<div class="suggestion-item" onclick="selectSuggestion('${s.text}')">${s.icon} ${s.text}</div>`).join('');
+  suggestionsDiv.style.display = 'block';
+});
+document.addEventListener('click', e => { if(!e.target.closest('.input-wrap')) suggestionsDiv.style.display='none'; });
+function selectSuggestion(text) { searchInput.value = text; suggestionsDiv.style.display='none'; searchArea(); }
+searchInput.addEventListener('keydown', e => { if(e.key==='Enter') searchArea(); });
+
+// Live clock
+function updateClock() {
+  const now = new Date();
+  const t = now.toLocaleTimeString('en-IN', {hour12: false});
+  document.getElementById('liveClock').textContent = `🕐 ${t} IST`;
+  // Check if current time is within restriction
+  const h = now.getHours();
+  const isDay = h >= 8 && h < 22;
+  document.getElementById('liveClock').style.color = isDay ? '#ef4444' : '#10b981';
+  document.getElementById('liveClock').title = isDay ? 'Restriction hours active in major cities!' : 'Night window - lorries allowed in most cities';
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+// Default: show parking layer
+setTimeout(() => { toggleLayer('parking'); toggleLayer('restrict'); }, 500);
+</script>
+
+<style>
+.leaflet-popup-content-wrapper {
+  background: #141c35 !important;
+  border: 1px solid #1e2d50 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.5) !important;
+}
+.leaflet-popup-tip { background: #141c35 !important; }
+.leaflet-popup-content { margin: 0 !important; }
+</style>
+</body>
+</html>

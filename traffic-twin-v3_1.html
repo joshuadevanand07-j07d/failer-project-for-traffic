@@ -1,0 +1,1587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Traffic Twin — Bengaluru Smart Navigator</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500;600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root {
+  --bg0:#050a0f; --bg1:#080e17; --bg2:#0d1520; --bg3:#111c28; --bg4:#162030;
+  --border:#1a2c40; --border2:#223548;
+  --c1:#00cfff; --c2:#0068d6; --c3:#6c35de; --c4:#ff6040; --c5:#00e89a;
+  --c6:#ffc840; --c7:#ff3057; --c8:#a78bfa;
+  --text:#d4eaf5; --text2:#6e90af; --text3:#2e4a60; --text4:#162130;
+  --font-h:'Syne',sans-serif; --font-m:'JetBrains Mono',monospace; --font-b:'Outfit',sans-serif;
+  --r:10px; --r2:16px;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;background:var(--bg0);}
+body{font-family:var(--font-b);color:var(--text);font-size:14px;}
+::-webkit-scrollbar{width:4px;} ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px;}
+
+/* ══ AUTH SCREEN ══ */
+#auth-screen{
+  position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse 80% 80% at 50% 50%,#0a1628 0%,#050a0f 100%);
+}
+#auth-screen::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse 40% 40% at 30% 60%,rgba(0,207,255,.06),transparent),
+              radial-gradient(ellipse 30% 50% at 70% 30%,rgba(108,53,222,.05),transparent);
+  pointer-events:none;
+}
+.auth-box{
+  width:420px;background:var(--bg2);border:1px solid var(--border2);border-radius:20px;
+  padding:40px;position:relative;overflow:hidden;
+  box-shadow:0 40px 80px rgba(0,0,0,.6),0 0 0 1px rgba(0,207,255,.05);
+}
+.auth-box::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--c1),transparent);}
+.auth-logo{display:flex;align-items:center;gap:12px;margin-bottom:28px;}
+.auth-logo-icon{width:42px;height:42px;background:linear-gradient(135deg,rgba(0,207,255,.2),rgba(108,53,222,.2));border:1px solid rgba(0,207,255,.3);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;}
+.auth-logo-text{font-family:var(--font-h);font-size:1.3rem;font-weight:800;letter-spacing:2px;color:var(--c1);}
+.auth-logo-sub{font-family:var(--font-m);font-size:.58rem;color:var(--text3);letter-spacing:2px;}
+.auth-tabs{display:flex;background:var(--bg3);border-radius:var(--r);padding:3px;margin-bottom:24px;border:1px solid var(--border);}
+.auth-tab{flex:1;padding:8px;text-align:center;border-radius:7px;cursor:pointer;font-family:var(--font-b);font-size:.85rem;font-weight:600;transition:all .2s;color:var(--text2);}
+.auth-tab.active{background:var(--c1);color:#000;}
+.auth-form{display:flex;flex-direction:column;gap:12px;}
+.auth-input-wrap{position:relative;}
+.auth-input{width:100%;background:var(--bg3);border:1px solid var(--border2);color:var(--text);border-radius:var(--r);padding:12px 16px 12px 42px;font-family:var(--font-b);font-size:.9rem;outline:none;transition:all .2s;}
+.auth-input:focus{border-color:var(--c1);box-shadow:0 0 0 3px rgba(0,207,255,.1);}
+.auth-input-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:.9rem;color:var(--text3);}
+.auth-divider{display:flex;align-items:center;gap:12px;font-family:var(--font-m);font-size:.65rem;color:var(--text3);}
+.auth-divider::before,.auth-divider::after{content:'';flex:1;height:1px;background:var(--border);}
+.auth-btn-social{display:flex;align-items:center;justify-content:center;gap:8px;padding:11px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);cursor:pointer;font-family:var(--font-b);font-size:.85rem;font-weight:500;color:var(--text2);transition:all .2s;}
+.auth-btn-social:hover{border-color:var(--border2);color:var(--text);background:var(--bg4);}
+.auth-btn-main{width:100%;padding:13px;background:linear-gradient(135deg,var(--c1),var(--c2));border:none;border-radius:var(--r);color:#000;font-family:var(--font-h);font-size:.95rem;font-weight:700;letter-spacing:1px;cursor:pointer;transition:all .2s;}
+.auth-btn-main:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(0,207,255,.3);}
+.auth-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.auth-footer{font-family:var(--font-m);font-size:.62rem;color:var(--text3);text-align:center;margin-top:16px;}
+.auth-footer a{color:var(--c1);text-decoration:none;cursor:pointer;}
+
+/* ══ APP ══ */
+#app{position:relative;z-index:1;display:flex;flex-direction:column;height:100vh;display:none;}
+
+/* TOPBAR */
+#topbar{
+  height:56px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+  padding:0 16px;background:rgba(8,14,23,.97);border-bottom:1px solid var(--border);
+  backdrop-filter:blur(24px);position:relative;z-index:200;
+}
+.tb-brand{display:flex;align-items:center;gap:10px;}
+.tb-logo{width:34px;height:34px;background:rgba(0,207,255,.1);border:1px solid rgba(0,207,255,.25);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;}
+.tb-name{font-family:var(--font-h);font-size:.95rem;font-weight:800;letter-spacing:3px;color:var(--c1);}
+.tb-sub{font-family:var(--font-m);font-size:.55rem;color:var(--text3);letter-spacing:1.5px;}
+.tb-nav{display:flex;gap:2px;}
+.nav-btn{display:flex;align-items:center;gap:6px;padding:7px 13px;background:transparent;border:1px solid transparent;border-radius:8px;color:var(--text2);font-family:var(--font-b);font-size:.8rem;font-weight:600;cursor:pointer;transition:all .18s;}
+.nav-btn:hover{color:var(--text);background:var(--bg3);}
+.nav-btn.active{color:var(--c1);background:rgba(0,207,255,.08);border-color:rgba(0,207,255,.2);}
+.tb-right{display:flex;align-items:center;gap:10px;}
+.user-pill{display:flex;align-items:center;gap:8px;padding:5px 12px;background:var(--bg3);border:1px solid var(--border2);border-radius:20px;cursor:pointer;transition:all .2s;}
+.user-pill:hover{border-color:var(--c1);}
+.user-avatar{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,var(--c1),var(--c3));display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;color:#000;}
+.user-name{font-family:var(--font-b);font-size:.78rem;font-weight:600;color:var(--text);}
+.chip{font-family:var(--font-m);font-size:.65rem;padding:4px 10px;border-radius:20px;display:flex;align-items:center;gap:5px;}
+.chip-g{background:rgba(0,232,154,.08);color:var(--c5);border:1px solid rgba(0,232,154,.2);}
+.chip-t{background:var(--bg3);color:var(--text2);border:1px solid var(--border);}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--c5);animation:livePulse 1.4s ease-in-out infinite;}
+@keyframes livePulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.3;transform:scale(.6);}}
+
+#main{flex:1;overflow:hidden;}
+.panel{display:none;width:100%;height:100%;}
+.panel.active{display:flex;}
+
+/* ══ MAP PANEL ══ */
+#panel-map{flex-direction:row;}
+
+/* LEFT SIDEBAR */
+.map-sidebar{width:270px;flex-shrink:0;background:var(--bg1);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.sb-block{padding:13px 14px;border-bottom:1px solid var(--border);}
+.sb-title{font-family:var(--font-m);font-size:.62rem;letter-spacing:2px;text-transform:uppercase;color:var(--text3);display:flex;align-items:center;gap:7px;margin-bottom:10px;}
+.sb-title::before{content:'';width:3px;height:11px;background:var(--c1);border-radius:2px;box-shadow:0 0 8px var(--c1);}
+
+/* Map mode buttons */
+.map-modes{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.mode-btn{padding:7px;text-align:center;border-radius:7px;cursor:pointer;border:1px solid var(--border);background:var(--bg3);font-family:var(--font-m);font-size:.63rem;color:var(--text2);transition:all .2s;}
+.mode-btn:hover{border-color:var(--border2);color:var(--text);}
+.mode-btn.active{border-color:rgba(0,207,255,.35);background:rgba(0,207,255,.08);color:var(--c1);}
+
+/* City status */
+.city-avg-big{text-align:center;padding:8px 0 2px;}
+.city-avg-num{font-family:var(--font-h);font-size:2.2rem;font-weight:800;line-height:1;transition:color .4s;text-shadow:0 0 20px currentColor;}
+.city-avg-lbl{font-family:var(--font-m);font-size:.58rem;color:var(--text3);letter-spacing:2px;margin-top:4px;}
+
+/* Time */
+.hour-pill{font-family:var(--font-m);font-size:.68rem;background:rgba(0,207,255,.08);color:var(--c1);padding:2px 8px;border-radius:4px;border:1px solid rgba(0,207,255,.2);}
+.slider-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+input[type=range]{width:100%;-webkit-appearance:none;height:3px;background:var(--bg4);border-radius:4px;cursor:pointer;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--c1);border:2px solid var(--bg0);box-shadow:0 0 10px rgba(0,207,255,.5);}
+
+/* Quick actions */
+.qa-btn{display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:8px;cursor:pointer;border:1px solid var(--border);background:var(--bg3);font-family:var(--font-b);font-size:.8rem;font-weight:500;color:var(--text2);transition:all .2s;width:100%;}
+.qa-btn:hover{border-color:var(--border2);color:var(--text);}
+.qa-btn.v{border-color:rgba(167,139,250,.25);color:var(--c8);}
+.qa-btn.y{border-color:rgba(255,200,64,.2);color:var(--c6);}
+.qa-btn.r{border-color:rgba(255,48,87,.2);color:var(--c7);}
+.qa-btn.g{border-color:rgba(0,232,154,.2);color:var(--c5);}
+
+/* Contacts list */
+.contact-list{flex:1;overflow-y:auto;padding:8px;}
+.contact-item{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:8px;cursor:pointer;border:1px solid transparent;transition:all .15s;margin-bottom:4px;}
+.contact-item:hover{background:var(--bg3);border-color:var(--border);}
+.contact-item.online{border-color:rgba(0,232,154,.15);}
+.c-avatar{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;flex-shrink:0;}
+.c-info{flex:1;min-width:0;}
+.c-name{font-size:.78rem;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.c-loc{font-family:var(--font-m);font-size:.6rem;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.c-dist{font-family:var(--font-m);font-size:.63rem;color:var(--c5);flex-shrink:0;}
+.c-online-dot{width:6px;height:6px;border-radius:50%;background:var(--c5);box-shadow:0 0 6px var(--c5);flex-shrink:0;animation:livePulse 2s ease-in-out infinite;}
+
+/* MAP MAIN */
+.map-main{flex:1;position:relative;overflow:hidden;}
+#leaflet-map{width:100%;height:100%;}
+
+/* Map overlays */
+.map-overlay-btn{
+  position:absolute;z-index:500;
+}
+#overlay-topright{top:12px;right:12px;display:flex;gap:6px;}
+.ob-chip{font-family:var(--font-m);font-size:.65rem;padding:5px 11px;border-radius:6px;background:rgba(8,14,23,.9);border:1px solid var(--border2);color:var(--text2);cursor:pointer;transition:all .2s;backdrop-filter:blur(12px);}
+.ob-chip:hover{color:var(--c1);border-color:rgba(0,207,255,.3);}
+.ob-chip.act{color:var(--c1);border-color:rgba(0,207,255,.35);background:rgba(0,207,255,.08);}
+
+/* Route Panel */
+#route-panel{width:0;overflow:hidden;background:var(--bg1);border-left:1px solid var(--border);transition:width .25s;flex-shrink:0;display:flex;flex-direction:column;}
+#route-panel.open{width:300px;}
+.rp-header{padding:13px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.rp-title{font-family:var(--font-h);font-size:.82rem;font-weight:700;color:var(--c1);letter-spacing:1.5px;}
+.close-x{background:none;border:none;color:var(--text3);cursor:pointer;font-size:1rem;padding:2px;transition:color .15s;}
+.close-x:hover{color:var(--text);}
+.rp-body{flex:1;overflow-y:auto;padding:12px;}
+select{background:var(--bg3);border:1px solid var(--border2);color:var(--text);border-radius:var(--r);padding:8px 10px;font-family:var(--font-m);font-size:.72rem;cursor:pointer;outline:none;width:100%;}
+select:focus{border-color:var(--c1);}
+.form-lbl{font-family:var(--font-m);font-size:.6rem;color:var(--text3);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:4px;}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:var(--r);font-family:var(--font-b);font-size:.82rem;font-weight:600;cursor:pointer;border:none;transition:all .18s;}
+.btn-p{background:var(--c1);color:#000;}
+.btn-p:hover{background:#33d9ff;box-shadow:0 0 20px rgba(0,207,255,.35);}
+.btn-g{background:transparent;color:var(--text2);border:1px solid var(--border2);}
+.btn-g:hover{color:var(--text);border-color:var(--c1);}
+
+/* Nearby places */
+.place-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;margin-bottom:7px;cursor:pointer;transition:all .2s;}
+.place-card:hover{border-color:var(--border2);}
+.pc-header{display:flex;align-items:center;gap:8px;margin-bottom:5px;}
+.pc-icon{font-size:1.1rem;}
+.pc-name{font-size:.82rem;font-weight:600;color:var(--text);flex:1;}
+.pc-dist{font-family:var(--font-m);font-size:.65rem;color:var(--c5);}
+.pc-addr{font-family:var(--font-m);font-size:.62rem;color:var(--text3);}
+.pc-tags{display:flex;gap:5px;margin-top:5px;flex-wrap:wrap;}
+.pc-tag{font-family:var(--font-m);font-size:.57rem;padding:2px 7px;border-radius:4px;background:rgba(0,207,255,.08);color:var(--c1);border:1px solid rgba(0,207,255,.15);}
+
+/* Route card */
+.route-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);margin-bottom:8px;cursor:pointer;transition:all .2s;overflow:hidden;}
+.route-card:hover{border-color:var(--border2);}
+.route-card.act{border-color:rgba(0,207,255,.3);background:rgba(0,207,255,.05);}
+.rc-head{padding:9px 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);}
+.rc-lbl{font-family:var(--font-h);font-size:.72rem;font-weight:700;letter-spacing:1.5px;}
+.rc-stats{display:grid;grid-template-columns:1fr 1fr 1fr;padding:9px 12px;gap:8px;}
+.rc-stat{text-align:center;}
+.rc-stat-val{font-family:var(--font-m);font-size:.9rem;font-weight:600;}
+.rc-stat-lbl{font-family:var(--font-m);font-size:.53rem;color:var(--text3);margin-top:2px;letter-spacing:1px;text-transform:uppercase;}
+
+/* ══ SIGNAL AI PANEL ══ */
+#panel-optimizer{flex-direction:row;overflow:hidden;}
+.opt-left{width:200px;flex-shrink:0;background:var(--bg1);border-right:1px solid var(--border);overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px;}
+.opt-center{flex:1;padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;}
+.opt-right{width:220px;flex-shrink:0;background:var(--bg1);border-left:1px solid var(--border);overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px;}
+.junc-btn{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;cursor:pointer;font-family:var(--font-b);transition:all .15s;color:var(--text2);width:100%;}
+.junc-btn:hover{border-color:var(--border2);color:var(--text);}
+.junc-btn.active{background:rgba(0,207,255,.08);border-color:rgba(0,207,255,.3);color:var(--c1);}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);}
+.card-pad{padding:15px;}
+.ct{font-family:var(--font-m);font-size:.63rem;letter-spacing:2px;text-transform:uppercase;color:var(--text3);display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+.ct::before{content:'';width:3px;height:11px;background:var(--c1);border-radius:2px;box-shadow:0 0 6px var(--c1);}
+.sig-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+.sig-phase{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;transition:all .35s;}
+.sig-phase.green{border-color:rgba(0,232,154,.35);background:rgba(0,232,154,.06);}
+.sig-phase.red{border-color:rgba(255,48,87,.25);}
+.sig-light{width:18px;height:18px;border-radius:50%;transition:all .35s;}
+.sig-phase.green .sig-light{background:var(--c5);box-shadow:0 0 16px var(--c5);}
+.sig-phase.red .sig-light{background:var(--c7);box-shadow:0 0 6px rgba(255,48,87,.4);}
+.sig-dir{font-family:var(--font-m);font-size:.6rem;color:var(--text2);}
+.sig-time{font-family:var(--font-m);font-size:.68rem;color:var(--text3);}
+.reco-box{display:flex;gap:10px;padding:11px 13px;background:rgba(255,200,64,.04);border:1px solid rgba(255,200,64,.12);border-radius:8px;font-size:.78rem;color:#c8a020;line-height:1.6;}
+.timing-tbl{width:100%;border-collapse:collapse;}
+.timing-tbl th{font-family:var(--font-m);font-size:.57rem;letter-spacing:1px;color:var(--text4);text-align:left;padding:4px 6px;border-bottom:1px solid var(--border);}
+.timing-tbl td{padding:8px 6px;border-bottom:1px solid var(--border);font-family:var(--font-m);font-size:.74rem;}
+.timing-tbl tr:last-child td{border:none;}
+.td-dir{color:var(--text2);} .td-cur{color:var(--c4);} .td-opt{color:var(--c1);} .td-pos{color:var(--c5);} .td-neg{color:var(--c7);}
+.result-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.rc2{padding:11px;text-align:center;background:var(--bg3);border:1px solid var(--border);border-radius:8px;}
+.rc2.hi{background:rgba(0,207,255,.06);border-color:rgba(0,207,255,.2);}
+.rc2-val{font-family:var(--font-h);font-size:1.15rem;font-weight:700;}
+.rc2-lbl{font-family:var(--font-m);font-size:.55rem;color:var(--text3);margin-top:3px;letter-spacing:1px;}
+
+/* ══ CHATBOT ══ */
+#panel-chat{flex-direction:column;overflow:hidden;background:var(--bg0);}
+.chat-bg{position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 0%,rgba(0,207,255,.04),transparent),radial-gradient(ellipse 40% 40% at 80% 80%,rgba(108,53,222,.03),transparent);pointer-events:none;}
+.chat-header{padding:14px 20px;border-bottom:1px solid var(--border);background:var(--bg1);display:flex;align-items:center;gap:12px;position:relative;z-index:2;flex-shrink:0;}
+.chat-ai-avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,rgba(0,207,255,.2),rgba(108,53,222,.3));border:2px solid rgba(0,207,255,.3);display:flex;align-items:center;justify-content:center;font-size:1.2rem;position:relative;}
+.chat-ai-ring{position:absolute;inset:-4px;border-radius:50%;border:1px solid rgba(0,207,255,.2);animation:ringPulse 2s ease-in-out infinite;}
+@keyframes ringPulse{0%,100%{transform:scale(1);opacity:.5;}50%{transform:scale(1.08);opacity:.15;}}
+.chat-ai-info{flex:1;}
+.chat-ai-name{font-family:var(--font-h);font-size:.92rem;font-weight:700;color:var(--c1);letter-spacing:1px;}
+.chat-ai-status{font-family:var(--font-m);font-size:.6rem;color:var(--c5);display:flex;align-items:center;gap:5px;}
+.chat-ai-status::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--c5);animation:livePulse 1.2s ease-in-out infinite;}
+.chat-voice-btn{padding:8px 16px;background:rgba(0,207,255,.08);border:1px solid rgba(0,207,255,.25);border-radius:20px;color:var(--c1);font-family:var(--font-b);font-size:.8rem;font-weight:600;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:6px;}
+.chat-voice-btn:hover{background:rgba(0,207,255,.15);box-shadow:0 0 16px rgba(0,207,255,.2);}
+.chat-voice-btn.listening{background:rgba(255,48,87,.1);border-color:rgba(255,48,87,.3);color:var(--c7);animation:voicePulse .8s ease-in-out infinite;}
+@keyframes voicePulse{0%,100%{box-shadow:0 0 0 0 rgba(255,48,87,.3);}50%{box-shadow:0 0 0 8px rgba(255,48,87,0);}}
+
+.chat-msgs{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:14px;position:relative;z-index:1;}
+.msg{display:flex;gap:10px;max-width:80%;animation:msgIn .3s ease both;}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+.msg.user{align-self:flex-end;flex-direction:row-reverse;}
+.msg-avatar{width:32px;height:32px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:.85rem;}
+.msg.ai .msg-avatar{background:linear-gradient(135deg,rgba(0,207,255,.15),rgba(108,53,222,.2));border:1px solid rgba(0,207,255,.2);}
+.msg.user .msg-avatar{background:linear-gradient(135deg,rgba(108,53,222,.2),rgba(255,96,64,.2));border:1px solid rgba(108,53,222,.2);}
+.msg-bubble{padding:11px 15px;border-radius:14px;line-height:1.6;font-size:.88rem;}
+.msg.ai .msg-bubble{background:var(--bg2);border:1px solid var(--border2);border-top-left-radius:4px;color:var(--text);}
+.msg.user .msg-bubble{background:linear-gradient(135deg,rgba(0,207,255,.15),rgba(0,104,214,.15));border:1px solid rgba(0,207,255,.2);border-top-right-radius:4px;color:var(--text);}
+.msg-time{font-family:var(--font-m);font-size:.57rem;color:var(--text3);margin-top:4px;text-align:right;}
+.msg.ai .msg-time{text-align:left;}
+.typing-indicator{display:flex;gap:5px;align-items:center;padding:12px 16px;}
+.typing-dot{width:7px;height:7px;border-radius:50%;background:var(--c1);animation:typingDot 1.2s ease-in-out infinite;}
+.typing-dot:nth-child(2){animation-delay:.2s;}
+.typing-dot:nth-child(3){animation-delay:.4s;}
+@keyframes typingDot{0%,100%{transform:scale(.6);opacity:.3;}50%{transform:scale(1);opacity:1;}}
+
+.quick-replies{display:flex;gap:7px;flex-wrap:wrap;margin-top:4px;}
+.qr-btn{padding:6px 13px;border:1px solid rgba(0,207,255,.25);border-radius:20px;background:rgba(0,207,255,.06);color:var(--c1);font-family:var(--font-b);font-size:.78rem;cursor:pointer;transition:all .2s;}
+.qr-btn:hover{background:rgba(0,207,255,.15);box-shadow:0 0 12px rgba(0,207,255,.2);}
+
+.chat-input-row{padding:14px 20px;background:var(--bg1);border-top:1px solid var(--border);display:flex;gap:10px;position:relative;z-index:2;flex-shrink:0;}
+.chat-input{flex:1;background:var(--bg3);border:1px solid var(--border2);color:var(--text);border-radius:24px;padding:11px 18px;font-family:var(--font-b);font-size:.9rem;outline:none;transition:all .2s;resize:none;height:44px;overflow:hidden;}
+.chat-input:focus{border-color:var(--c1);box-shadow:0 0 0 3px rgba(0,207,255,.08);}
+.chat-send-btn{width:44px;height:44px;border-radius:50%;background:var(--c1);border:none;color:#000;font-size:1.1rem;cursor:pointer;transition:all .2s;flex-shrink:0;}
+.chat-send-btn:hover{background:#33d9ff;transform:scale(1.05);box-shadow:0 0 20px rgba(0,207,255,.4);}
+
+/* Place info card in chat */
+.chat-place-card{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:11px 13px;margin-top:6px;}
+.cpc-header{display:flex;align-items:center;gap:7px;margin-bottom:6px;}
+.cpc-icon{font-size:1rem;}
+.cpc-name{font-size:.85rem;font-weight:600;color:var(--text);}
+.cpc-dist{font-family:var(--font-m);font-size:.63rem;color:var(--c5);}
+.cpc-addr{font-family:var(--font-m);font-size:.62rem;color:var(--text3);}
+.cpc-meta{display:flex;gap:8px;margin-top:5px;flex-wrap:wrap;}
+.cpc-badge{font-family:var(--font-m);font-size:.6rem;padding:2px 7px;border-radius:4px;}
+.cpc-open{background:rgba(0,232,154,.1);color:var(--c5);border:1px solid rgba(0,232,154,.2);}
+.cpc-closed{background:rgba(255,48,87,.08);color:var(--c7);border:1px solid rgba(255,48,87,.2);}
+.cpc-type{background:rgba(0,207,255,.08);color:var(--c1);border:1px solid rgba(0,207,255,.15);}
+.cpc-nav-btn{padding:5px 12px;background:var(--c1);border:none;border-radius:6px;color:#000;font-family:var(--font-b);font-size:.72rem;font-weight:600;cursor:pointer;transition:all .2s;margin-top:6px;}
+.cpc-nav-btn:hover{background:#33d9ff;}
+
+/* Voice wave */
+.voice-wave{display:none;align-items:center;justify-content:center;gap:3px;height:32px;}
+.voice-wave.active{display:flex;}
+.voice-wave span{display:block;width:3px;border-radius:3px;background:var(--c7);animation:waveBar .7s ease-in-out infinite;}
+.voice-wave span:nth-child(1){height:10px;animation-delay:0s;}
+.voice-wave span:nth-child(2){height:18px;animation-delay:.1s;}
+.voice-wave span:nth-child(3){height:24px;animation-delay:.2s;}
+.voice-wave span:nth-child(4){height:18px;animation-delay:.3s;}
+.voice-wave span:nth-child(5){height:10px;animation-delay:.4s;}
+@keyframes waveBar{0%,100%{transform:scaleY(.4);}50%{transform:scaleY(1);}}
+
+/* Incident panel */
+.incident-item{display:flex;align-items:center;gap:7px;padding:7px 9px;background:rgba(255,48,87,.05);border:1px solid rgba(255,48,87,.18);border-radius:7px;margin-bottom:5px;font-family:var(--font-m);font-size:.65rem;color:#de6070;}
+.inc-remove{background:none;border:none;color:rgba(255,48,87,.4);cursor:pointer;font-size:.85rem;margin-left:auto;transition:color .15s;}
+.inc-remove:hover{color:var(--c7);}
+
+/* Legend */
+.legend-item{display:flex;align-items:center;gap:8px;padding:2px 0;}
+.leg-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+.leg-lbl{font-family:var(--font-m);font-size:.63rem;color:var(--text2);}
+
+/* Popup / tooltips */
+.leaflet-popup-content-wrapper{background:var(--bg2)!important;color:var(--text)!important;border:1px solid var(--border2)!important;border-radius:10px!important;box-shadow:0 8px 32px rgba(0,0,0,.6)!important;}
+.leaflet-popup-tip{background:var(--bg2)!important;}
+.leaflet-popup-content{font-family:var(--font-m);font-size:.74rem!important;margin:12px 14px!important;line-height:1.6;}
+.leaflet-bar{border:1px solid var(--border2)!important;border-radius:8px!important;}
+.leaflet-control-zoom a{background:var(--bg2)!important;border-color:var(--border)!important;color:var(--text2)!important;}
+.leaflet-control-zoom a:hover{background:var(--bg3)!important;color:var(--c1)!important;}
+
+/* Slide ticks */
+.slider-ticks{display:flex;justify-content:space-between;font-family:var(--font-m);font-size:.56rem;color:var(--text4);margin-top:3px;}
+.btn-row{display:flex;gap:6px;margin-top:9px;}
+.btn-row .btn{flex:1;justify-content:center;font-size:.75rem;padding:7px;}
+
+/* Add contact modal */
+#add-contact-modal{display:none;position:fixed;inset:0;z-index:8000;align-items:center;justify-content:center;background:rgba(0,0,0,.6);backdrop-filter:blur(8px);}
+#add-contact-modal.show{display:flex;}
+.modal-box{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:28px;width:360px;}
+.modal-title{font-family:var(--font-h);font-size:1rem;font-weight:700;color:var(--c1);margin-bottom:18px;letter-spacing:1px;}
+.modal-input{width:100%;background:var(--bg3);border:1px solid var(--border2);color:var(--text);border-radius:8px;padding:10px 14px;font-family:var(--font-b);font-size:.88rem;outline:none;margin-bottom:10px;transition:all .2s;}
+.modal-input:focus{border-color:var(--c1);}
+.modal-btns{display:flex;gap:8px;margin-top:6px;}
+
+/* Nearby shops count badge */
+.shops-count-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;font-family:var(--font-m);font-size:.63rem;}
+</style>
+</head>
+<body>
+
+<!-- ══════════════ AUTH SCREEN ══════════════ -->
+<div id="auth-screen">
+  <div class="auth-box">
+    <div class="auth-logo">
+      <div class="auth-logo-icon">🌐</div>
+      <div>
+        <div class="auth-logo-text">TRAFFIC TWIN</div>
+        <div class="auth-logo-sub" style="font-size:.58rem;color:var(--text3);letter-spacing:1.5px;font-family:var(--font-m)">BENGALURU SMART NAVIGATOR</div>
+      </div>
+    </div>
+    <div class="auth-tabs">
+      <div class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Sign In</div>
+      <div class="auth-tab" id="tab-signup" onclick="switchAuthTab('signup')">Create Account</div>
+    </div>
+
+    <!-- LOGIN FORM -->
+    <div id="login-form" class="auth-form">
+      <div class="auth-input-wrap">
+        <span class="auth-input-icon">📱</span>
+        <input class="auth-input" id="login-phone" type="text" placeholder="Phone number or Gmail">
+      </div>
+      <div class="auth-input-wrap">
+        <span class="auth-input-icon">🔒</span>
+        <input class="auth-input" id="login-pass" type="password" placeholder="Password">
+      </div>
+      <button class="auth-btn-main" onclick="doLogin()">Sign In →</button>
+      <div class="auth-divider">or continue with</div>
+      <div class="auth-row">
+        <div class="auth-btn-social" onclick="doGoogleLogin()">
+          <span>G</span><span style="font-weight:600">Google</span>
+        </div>
+        <div class="auth-btn-social" onclick="doPhoneLogin()">
+          <span>📲</span><span>OTP</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SIGNUP FORM -->
+    <div id="signup-form" class="auth-form" style="display:none">
+      <div class="auth-row">
+        <div class="auth-input-wrap">
+          <span class="auth-input-icon">👤</span>
+          <input class="auth-input" type="text" placeholder="First name" id="su-fname">
+        </div>
+        <div class="auth-input-wrap">
+          <span class="auth-input-icon">👤</span>
+          <input class="auth-input" type="text" placeholder="Last name" id="su-lname">
+        </div>
+      </div>
+      <div class="auth-input-wrap">
+        <span class="auth-input-icon">✉️</span>
+        <input class="auth-input" type="email" placeholder="Gmail address" id="su-email">
+      </div>
+      <div class="auth-input-wrap">
+        <span class="auth-input-icon">📱</span>
+        <input class="auth-input" type="tel" placeholder="Phone number (+91...)" id="su-phone">
+      </div>
+      <div class="auth-input-wrap">
+        <span class="auth-input-icon">🔒</span>
+        <input class="auth-input" type="password" placeholder="Create password" id="su-pass">
+      </div>
+      <button class="auth-btn-main" onclick="doSignup()">Create Account →</button>
+      <div class="auth-divider">or sign up with</div>
+      <div class="auth-btn-social" onclick="doGoogleLogin()" style="justify-content:center">
+        <span>G</span><span style="font-weight:600">Continue with Google</span>
+      </div>
+    </div>
+    <div class="auth-footer">By continuing you agree to our <a>Terms</a> & <a>Privacy Policy</a></div>
+  </div>
+</div>
+
+<!-- ══════════════ MAIN APP ══════════════ -->
+<div id="app">
+<header id="topbar">
+  <div class="tb-brand">
+    <div class="tb-logo">🌐</div>
+    <div>
+      <div class="tb-name">TRAFFIC TWIN</div>
+      <div class="tb-sub">BENGALURU SMART NAVIGATOR</div>
+    </div>
+  </div>
+  <nav class="tb-nav">
+    <button class="nav-btn active" data-tab="map">🗺️ Live Map</button>
+    <button class="nav-btn" data-tab="chat">💬 AI Assistant</button>
+    <button class="nav-btn" data-tab="optimizer">🚦 Signal AI</button>
+  </nav>
+  <div class="tb-right">
+    <div class="chip chip-g"><div class="live-dot"></div><span id="chip-status">LIVE</span></div>
+    <div class="chip chip-t" id="chip-time">--:--</div>
+    <div class="user-pill" onclick="showUserMenu()">
+      <div class="user-avatar" id="user-avatar-tb">A</div>
+      <span class="user-name" id="user-name-tb">Guest</span>
+      <span style="color:var(--text3);font-size:.75rem">▾</span>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ══════ MAP PANEL ══════ -->
+<div id="panel-map" class="panel active">
+
+  <div class="map-sidebar">
+
+    <!-- Map Modes -->
+    <div class="sb-block">
+      <div class="sb-title">MAP MODE</div>
+      <div class="map-modes">
+        <div class="mode-btn active" id="mode-normal" onclick="setMapMode('normal')">🗺️ Normal</div>
+        <div class="mode-btn" id="mode-satellite" onclick="setMapMode('satellite')">🛰️ Satellite</div>
+        <div class="mode-btn" id="mode-terrain" onclick="setMapMode('terrain')">🏔️ Terrain</div>
+        <div class="mode-btn" id="mode-dark" onclick="setMapMode('dark')">🌙 Dark</div>
+      </div>
+    </div>
+
+    <!-- City Status -->
+    <div class="sb-block">
+      <div class="sb-title">CITY STATUS</div>
+      <div class="city-avg-big">
+        <div class="city-avg-num" id="city-avg-num" style="color:var(--c6)">--.-</div>
+        <div class="city-avg-lbl">Average Congestion</div>
+      </div>
+    </div>
+
+    <!-- Time Control -->
+    <div class="sb-block">
+      <div class="sb-title">TIME CONTROL</div>
+      <div class="slider-row">
+        <span style="font-family:var(--font-m);font-size:.68rem;color:var(--text2)">Hour</span>
+        <span class="hour-pill" id="hour-pill">08:00</span>
+      </div>
+      <input type="range" id="hour-slider" min="0" max="23" value="8">
+      <div class="slider-ticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+      <div class="btn-row">
+        <button class="btn btn-p" id="live-toggle" onclick="toggleLive()">▶ Live</button>
+        <button class="btn btn-g" onclick="updateMap()">↻ Refresh</button>
+      </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="sb-block">
+      <div class="sb-title">QUICK ACTIONS</div>
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        <button class="qa-btn v" onclick="openRouteFinder()">🛣️ Find Routes</button>
+        <button class="qa-btn g" onclick="showNearbyPlaces('hospital')">🏥 Nearby Hospitals</button>
+        <button class="qa-btn g" onclick="showNearbyPlaces('shops')">🛒 Nearby Shops</button>
+        <button class="qa-btn g" onclick="showNearbyPlaces('petrol')">⛽ Petrol Stations</button>
+        <button class="qa-btn y" onclick="addRandomIncident()">⚠️ Simulate Incident</button>
+        <button class="qa-btn r" onclick="clearAll()">✕ Clear All</button>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="sb-block">
+      <div class="sb-title">CONGESTION</div>
+      <div class="legend-item"><div class="leg-dot" style="background:#00e89a;box-shadow:0 0 8px #00e89a"></div><span class="leg-lbl">FREE FLOW &lt;25%</span></div>
+      <div class="legend-item"><div class="leg-dot" style="background:#80ff44;box-shadow:0 0 8px #80ff44"></div><span class="leg-lbl">LIGHT 25–44%</span></div>
+      <div class="legend-item"><div class="leg-dot" style="background:#ffc840;box-shadow:0 0 8px #ffc840"></div><span class="leg-lbl">MODERATE 45–64%</span></div>
+      <div class="legend-item"><div class="leg-dot" style="background:#ff6040;box-shadow:0 0 8px #ff6040"></div><span class="leg-lbl">HEAVY 65–79%</span></div>
+      <div class="legend-item"><div class="leg-dot" style="background:#ff3057;box-shadow:0 0 8px #ff3057"></div><span class="leg-lbl">SEVERE ≥80%</span></div>
+    </div>
+
+    <!-- Contacts / Friends -->
+    <div class="sb-title" style="padding:10px 14px 4px;margin-bottom:0">NEARBY CONTACTS</div>
+    <button class="qa-btn g" style="margin:6px 12px;width:calc(100% - 24px)" onclick="openAddContact()">+ Add Contact</button>
+    <div class="contact-list" id="contact-list"></div>
+  </div>
+
+  <!-- MAP -->
+  <div class="map-main">
+    <div id="leaflet-map"></div>
+    <div id="overlay-topright" class="map-overlay-btn">
+      <div class="ob-chip act" id="ob-traffic" onclick="toggleTrafficLayer()">🚦 Traffic</div>
+      <div class="ob-chip" id="ob-contacts" onclick="toggleContactsLayer()">👥 Friends</div>
+      <div class="ob-chip" id="ob-places" onclick="togglePlacesLayer()">📍 Places</div>
+    </div>
+  </div>
+
+  <!-- Route / Places Panel -->
+  <div id="route-panel">
+    <div class="rp-header">
+      <div class="rp-title" id="rp-panel-title">ROUTE FINDER</div>
+      <button class="close-x" onclick="closeRoutePanel()">✕</button>
+    </div>
+    <div class="rp-body" id="route-panel-body">
+      <div style="color:var(--text3);font-family:var(--font-m);font-size:.7rem;text-align:center;margin-top:20px;line-height:1.8;">Select origin and destination<br>then click Find Routes</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ CHAT PANEL ══════ -->
+<div id="panel-chat" class="panel" style="position:relative;">
+  <div class="chat-bg"></div>
+
+  <div class="chat-header">
+    <div class="chat-ai-avatar">
+      🤖
+      <div class="chat-ai-ring"></div>
+    </div>
+    <div class="chat-ai-info">
+      <div class="chat-ai-name">NOVA — Traffic AI</div>
+      <div class="chat-ai-status">Online • Bengaluru Navigator</div>
+    </div>
+    <div class="voice-wave" id="voice-wave">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <button class="chat-voice-btn" id="voice-btn" onclick="toggleVoice()">
+      🎙️ Voice
+    </button>
+  </div>
+
+  <div class="chat-msgs" id="chat-msgs"></div>
+
+  <div class="chat-input-row">
+    <textarea class="chat-input" id="chat-input" placeholder="Ask NOVA about traffic, hospitals, shops, routes..." rows="1" onkeydown="chatKeydown(event)"></textarea>
+    <button class="chat-send-btn" onclick="sendUserMessage()">➤</button>
+  </div>
+</div>
+
+<!-- ══════ SIGNAL AI ══════ -->
+<div id="panel-optimizer" class="panel">
+  <div class="opt-left">
+    <div>
+      <div class="ct">JUNCTIONS</div>
+      <div id="junc-list"></div>
+    </div>
+    <div style="height:1px;background:linear-gradient(to right,transparent,var(--border),transparent);margin:4px 0;"></div>
+    <div>
+      <div class="ct">SIGNAL CYCLE</div>
+      <div class="sig-grid">
+        <div class="sig-phase red" id="sig-N"><div class="sig-light"></div><div class="sig-dir">NORTH</div><div class="sig-time" id="sigt-N">--s</div></div>
+        <div class="sig-phase red" id="sig-S"><div class="sig-light"></div><div class="sig-dir">SOUTH</div><div class="sig-time" id="sigt-S">--s</div></div>
+        <div class="sig-phase red" id="sig-E"><div class="sig-light"></div><div class="sig-dir">EAST</div><div class="sig-time" id="sigt-E">--s</div></div>
+        <div class="sig-phase red" id="sig-W"><div class="sig-light"></div><div class="sig-dir">WEST</div><div class="sig-time" id="sigt-W">--s</div></div>
+      </div>
+      <button class="btn btn-p" style="width:100%;justify-content:center;margin-top:10px;font-size:.76rem" id="sim-btn" onclick="toggleSigSim()">▶ Simulate</button>
+    </div>
+  </div>
+  <div class="opt-center">
+    <div class="card card-pad">
+      <div class="ct" style="justify-content:space-between">
+        <span>OPTIMIZATION — <span id="opt-jname">Select Junction</span></span>
+        <span style="font-family:var(--font-m);font-size:.6rem;padding:2px 9px;border-radius:4px;background:rgba(108,53,222,.12);color:#a78bfa;border:1px solid rgba(108,53,222,.2)">Webster's Optimal</span>
+      </div>
+      <div class="result-cards" id="result-cards"></div>
+      <div class="reco-box" style="margin-top:12px"><span>💡</span><span id="reco-text">Select a junction to run optimization.</span></div>
+    </div>
+    <div class="card card-pad">
+      <div class="ct">NEARBY SERVICES AT JUNCTION</div>
+      <div id="junc-nearby"></div>
+    </div>
+  </div>
+  <div class="opt-right">
+    <div>
+      <div class="ct">PHASE TIMINGS</div>
+      <table class="timing-tbl">
+        <thead><tr><th>DIR</th><th>CUR</th><th>OPT</th><th>Δ</th></tr></thead>
+        <tbody id="timing-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<!-- Add Contact Modal -->
+<div id="add-contact-modal">
+  <div class="modal-box">
+    <div class="modal-title">👥 Add Contact / Friend</div>
+    <input class="modal-input" id="c-name-in" placeholder="Contact Name">
+    <input class="modal-input" id="c-phone-in" placeholder="Phone Number (+91...)">
+    <input class="modal-input" id="c-email-in" placeholder="Email (optional)">
+    <div style="font-family:var(--font-m);font-size:.62rem;color:var(--text3);margin-bottom:10px">📍 Location will be simulated for demo purposes</div>
+    <div class="modal-btns">
+      <button class="btn btn-p" style="flex:1;justify-content:center" onclick="addContact()">Add Contact</button>
+      <button class="btn btn-g" onclick="closeAddContact()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ══════════════════════════════════════
+   DATA & CONSTANTS
+══════════════════════════════════════ */
+const NODES = {
+  J1:{lat:12.9716,lng:77.5946,name:"City Center (MG Road)"},
+  J2:{lat:12.9800,lng:77.6100,name:"Indiranagar"},
+  J3:{lat:12.9600,lng:77.6200,name:"Koramangala"},
+  J4:{lat:12.9900,lng:77.5800,name:"Malleshwaram"},
+  J5:{lat:12.9500,lng:77.5700,name:"Jayanagar"},
+  J6:{lat:13.0000,lng:77.6000,name:"Hebbal"},
+  J7:{lat:12.9400,lng:77.6300,name:"BTM Layout"},
+  J8:{lat:12.9700,lng:77.5600,name:"Rajajinagar"},
+  J9:{lat:13.0100,lng:77.5500,name:"Yeshwanthpur"},
+  J10:{lat:12.9300,lng:77.5800,name:"Banashankari"},
+  J11:{lat:12.9950,lng:77.6200,name:"Kalyan Nagar"},
+  J12:{lat:12.9650,lng:77.5450,name:"Vijayanagar"},
+  J13:{lat:12.9200,lng:77.6100,name:"Electronic City"},
+  J14:{lat:13.0200,lng:77.6300,name:"Yelahanka"},
+};
+
+const EDGES = [
+  {id:"NH48_N",from:"J1",to:"J6",type:"highway",name:"NH-48 North",len:6.8},
+  {id:"NH48_NW",from:"J6",to:"J9",type:"highway",name:"NH-48 NW Extension",len:4.2},
+  {id:"NH44_S",from:"J1",to:"J13",type:"highway",name:"NH-44 South",len:9.1},
+  {id:"MG_ROAD",from:"J1",to:"J2",type:"arterial",name:"MG Road",len:3.1},
+  {id:"OLD_AIRPORT",from:"J2",to:"J11",type:"arterial",name:"Old Airport Road",len:2.8},
+  {id:"HAL_RD",from:"J2",to:"J3",type:"arterial",name:"HAL Road",len:2.2},
+  {id:"100FT_IND",from:"J2",to:"J14",type:"arterial",name:"100 Ft Indiranagar",len:4.5},
+  {id:"ORR_N",from:"J4",to:"J6",type:"ring",name:"Outer Ring Rd North",len:5.1},
+  {id:"ORR_S",from:"J5",to:"J7",type:"ring",name:"Outer Ring Rd South",len:4.8},
+  {id:"ORR_E",from:"J11",to:"J14",type:"ring",name:"Outer Ring Rd East",len:3.6},
+  {id:"IRR_1",from:"J4",to:"J8",type:"ring",name:"Inner Ring Rd West",len:3.2},
+  {id:"IRR_2",from:"J3",to:"J7",type:"ring",name:"Inner Ring Rd SE",len:2.9},
+  {id:"CBD_1",from:"J1",to:"J4",type:"local",name:"CBD Corridor West",len:1.4},
+  {id:"CBD_2",from:"J1",to:"J5",type:"local",name:"CBD Corridor South",len:1.6},
+  {id:"CBD_3",from:"J2",to:"J6",type:"local",name:"CBD Connector N",len:2.3},
+  {id:"HOSUR_RD",from:"J7",to:"J13",type:"local",name:"Hosur Road",len:6.4},
+  {id:"MYSORE_RD",from:"J12",to:"J10",type:"local",name:"Mysore Road",len:3.8},
+  {id:"BYPASS_W",from:"J8",to:"J9",type:"bypass",name:"Western Bypass",len:5.6},
+  {id:"BYPASS_S",from:"J7",to:"J10",type:"bypass",name:"Southern Bypass",len:4.9},
+  {id:"NICE_RD",from:"J10",to:"J12",type:"bypass",name:"NICE Road",len:7.2},
+  {id:"KALI_RD",from:"J6",to:"J11",type:"arterial",name:"Kalyan Nagar Link",len:2.1},
+  {id:"YEL_LINK",from:"J9",to:"J14",type:"arterial",name:"Yelahanka Link",len:3.4},
+  {id:"BAN_LINK",from:"J5",to:"J10",type:"local",name:"Banashankari Rd",len:2.2},
+  {id:"VIJ_LINK",from:"J8",to:"J12",type:"local",name:"Vijayanagar Link",len:2.6},
+  {id:"KOR_EC",from:"J3",to:"J13",type:"arterial",name:"Koramangala-EC Rd",len:5.3},
+];
+
+const ADJ={};
+Object.keys(NODES).forEach(id=>ADJ[id]=[]);
+EDGES.forEach(e=>{ADJ[e.from].push({to:e.to,edge:e});ADJ[e.to].push({to:e.from,edge:{...e,id:e.id+'_R'}});});
+
+const JUNCTIONS=[
+  {id:"J1",name:"City Center",cycle:120,volumes:{N:350,S:280,E:420,W:310}},
+  {id:"J2",name:"Indiranagar",cycle:90,volumes:{N:200,S:180,E:380,W:290}},
+  {id:"J3",name:"Koramangala",cycle:100,volumes:{N:150,S:160,E:240,W:200}},
+  {id:"J4",name:"Malleshwaram",cycle:110,volumes:{N:280,S:300,E:190,W:220}},
+  {id:"J5",name:"Jayanagar",cycle:90,volumes:{N:180,S:160,E:140,W:170}},
+  {id:"J6",name:"Hebbal",cycle:130,volumes:{N:450,S:400,E:300,W:280}},
+];
+
+const PROFILES={
+  highway:[10,8,6,5,6,12,35,72,85,65,50,55,60,55,50,60,75,88,80,65,50,35,22,14],
+  arterial:[15,10,8,6,8,18,45,80,90,70,58,60,65,60,56,65,80,92,85,70,55,40,28,18],
+  ring:[12,9,7,5,7,15,40,75,88,68,54,57,62,57,52,62,77,90,82,67,52,37,25,15],
+  local:[20,15,10,8,10,22,50,85,88,72,65,68,72,68,63,70,82,88,80,72,60,48,35,24],
+  bypass:[8,6,5,4,5,10,28,60,72,55,42,44,48,44,40,48,62,75,68,55,42,30,18,11],
+};
+const SPEED_LIMITS={highway:80,arterial:60,ring:70,local:40,bypass:80};
+
+const NEARBY_PLACES={
+  hospital:[
+    {name:"Apollo Hospital",addr:"154/11, Bannerghatta Rd",dist:2.1,open:true,lat:12.9535,lng:77.5955,tags:["24/7","Emergency","ICU"]},
+    {name:"Manipal Hospital",addr:"98, HAL Old Airport Rd",dist:3.4,open:true,lat:12.9766,lng:77.6012,tags:["24/7","Multi-Specialty"]},
+    {name:"Fortis Hospital",addr:"154/9, Bannerghatta Rd",dist:4.2,open:true,lat:12.9525,lng:77.5960,tags:["Emergency","Trauma"]},
+    {name:"Columbia Asia",addr:"Yeshwantpur",dist:5.1,open:true,lat:12.9988,lng:77.5525,tags:["24/7","Lab"]},
+    {name:"Narayana Health",addr:"Electronic City",dist:6.3,open:true,lat:12.9238,lng:77.6084,tags:["Cardiac","24/7"]},
+  ],
+  shops:[
+    {name:"BigBasket Now",addr:"Koramangala 5th Block",dist:0.8,open:true,lat:12.9623,lng:77.6178,tags:["Groceries","10-min Delivery"]},
+    {name:"Reliance Smart",addr:"Indiranagar 100ft Rd",dist:1.2,open:true,lat:12.9816,lng:77.6104,tags:["Supermarket","Fresh"]},
+    {name:"More Supermarket",addr:"BTM Layout",dist:2.3,open:true,lat:12.9396,lng:77.6268,tags:["Grocery","Pharmacy"]},
+    {name:"D-Mart",addr:"Banashankari",dist:3.1,open:true,lat:12.9278,lng:77.5826,tags:["Wholesale","Daily Use"]},
+    {name:"Metro Cash & Carry",addr:"Yeshwantpur",dist:4.8,open:false,lat:12.9996,lng:77.5511,tags:["Bulk","Closed"]},
+    {name:"Lulu Mall",addr:"Hebbal",dist:5.5,open:true,lat:13.0014,lng:77.5966,tags:["Mall","Food Court"]},
+  ],
+  petrol:[
+    {name:"BPCL Petrol Station",addr:"MG Road",dist:0.5,open:true,lat:12.9730,lng:77.5953,tags:["Petrol","Diesel","24/7"]},
+    {name:"HP Fuel Station",addr:"Indiranagar",dist:1.6,open:true,lat:12.9788,lng:77.6089,tags:["Petrol","Diesel"]},
+    {name:"Indian Oil",addr:"Koramangala",dist:2.4,open:true,lat:12.9608,lng:77.6193,tags:["CNG","EV Charging"]},
+    {name:"Shell Petrol",addr:"Hebbal Flyover",dist:3.8,open:true,lat:12.9988,lng:77.5998,tags:["Premium","Car Wash"]},
+  ],
+  restaurant:[
+    {name:"MTR Restaurant",addr:"Lalbagh Road",dist:1.2,open:true,lat:12.9536,lng:77.5763,tags:["South Indian","Breakfast"]},
+    {name:"Toit Brewpub",addr:"Indiranagar",dist:2.1,open:true,lat:12.9792,lng:77.6080,tags:["Beer","Pub","Food"]},
+    {name:"Meghana Foods",addr:"Koramangala",dist:2.8,open:true,lat:12.9617,lng:77.6169,tags:["Biryani","Family"]},
+  ],
+  pharmacy:[
+    {name:"MedPlus",addr:"MG Road",dist:0.4,open:true,lat:12.9720,lng:77.5942,tags:["24/7","Home Delivery"]},
+    {name:"Apollo Pharmacy",addr:"Indiranagar",dist:1.8,open:true,lat:12.9805,lng:77.6097,tags:["Pharmacy","Lab Tests"]},
+    {name:"Wellness Forever",addr:"Koramangala",dist:2.6,open:false,lat:12.9615,lng:77.6185,tags:["Pharmacy"]},
+  ],
+};
+
+/* ══════════════════════════════════════
+   APP STATE
+══════════════════════════════════════ */
+let curHour=new Date().getHours(), isLive=false, liveInt=null;
+let mapInst=null, mapPolylines={}, mapMarkers={};
+let currentTileLayer=null;
+let incidents={};
+let contacts=[];
+let contactMarkers=[];
+let placeMarkers=[];
+let routePolylines=[];
+let showContacts=true, showPlaces=true, showTraffic=true;
+let sigSim=false, sigInt=null, sigIdx=0;
+let curJunc=JUNCTIONS[0];
+let voiceEnabled=false, synth=window.speechSynthesis;
+let isTyping=false;
+let curUser={name:"Arjun",email:"arjun@gmail.com",phone:"+91 98765 43210"};
+
+/* ══════════════════════════════════════
+   AUTH
+══════════════════════════════════════ */
+function switchAuthTab(tab){
+  document.getElementById('tab-login').classList.toggle('active',tab==='login');
+  document.getElementById('tab-signup').classList.toggle('active',tab==='signup');
+  document.getElementById('login-form').style.display=tab==='login'?'flex':'none';
+  document.getElementById('signup-form').style.display=tab==='signup'?'flex':'none';
+}
+
+function doLogin(){
+  const val=document.getElementById('login-phone').value.trim();
+  if(val) curUser.name=val.includes('@')?val.split('@')[0]:val;
+  launchApp();
+}
+function doSignup(){
+  const fn=document.getElementById('su-fname').value.trim();
+  const ln=document.getElementById('su-lname').value.trim();
+  if(fn) curUser.name=fn+(ln?' '+ln:'');
+  const email=document.getElementById('su-email').value.trim();
+  if(email) curUser.email=email;
+  launchApp();
+}
+function doGoogleLogin(){ curUser.name='Arjun Kumar'; curUser.email='arjun.kumar@gmail.com'; launchApp(); }
+function doPhoneLogin(){ curUser.name='User'; launchApp(); }
+
+function launchApp(){
+  document.getElementById('auth-screen').style.display='none';
+  document.getElementById('app').style.display='flex';
+  document.getElementById('user-name-tb').textContent=curUser.name.split(' ')[0];
+  document.getElementById('user-avatar-tb').textContent=curUser.name[0].toUpperCase();
+  setTimeout(()=>{ initMap(); initDefaultContacts(); initChat(); initOptimizer(); updateClock(); },200);
+}
+
+/* ══════════════════════════════════════
+   MAP
+══════════════════════════════════════ */
+const TILE_LAYERS={
+  normal:'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  satellite:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  terrain:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+  dark:'https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png',
+};
+
+function initMap(){
+  const map=L.map('leaflet-map',{center:[12.9616,77.5946],zoom:13,zoomControl:false});
+  currentTileLayer=L.tileLayer(TILE_LAYERS.normal,{attribution:'© CARTO',maxZoom:19}).addTo(map);
+  L.control.zoom({position:'bottomright'}).addTo(map);
+  mapInst=map;
+
+  // Node markers
+  Object.entries(NODES).forEach(([id,n])=>{
+    const m=L.circleMarker([n.lat,n.lng],{radius:7,color:'#00cfff',fillColor:'#0d1520',fillOpacity:1,weight:2}).addTo(map);
+    m.bindTooltip(`<b>${n.name}</b>`,{direction:'top'});
+    m.on('click',()=>onNodeClick(id));
+    mapMarkers[id]=m;
+  });
+
+  populateSelects();
+  updateMap();
+}
+
+function setMapMode(mode){
+  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('mode-'+mode).classList.add('active');
+  if(!mapInst)return;
+  if(currentTileLayer)mapInst.removeLayer(currentTileLayer);
+  const url=TILE_LAYERS[mode];
+  currentTileLayer=L.tileLayer(url,{attribution:'© Map Data',maxZoom:19}).addTo(mapInst);
+  currentTileLayer.bringToBack();
+}
+
+function toggleTrafficLayer(){
+  showTraffic=!showTraffic;
+  const btn=document.getElementById('ob-traffic');
+  btn.classList.toggle('act',showTraffic);
+  Object.values(mapPolylines).forEach(p=>{
+    if(p.glow)p.glow.setStyle({opacity:showTraffic?.12:0});
+    if(p.line)p.line.setStyle({opacity:showTraffic?.9:0});
+  });
+}
+function toggleContactsLayer(){
+  showContacts=!showContacts;
+  document.getElementById('ob-contacts').classList.toggle('act',showContacts);
+  contactMarkers.forEach(m=>showContacts?m.addTo(mapInst):mapInst.removeLayer(m));
+}
+function togglePlacesLayer(){
+  showPlaces=!showPlaces;
+  document.getElementById('ob-places').classList.toggle('act',showPlaces);
+  placeMarkers.forEach(m=>showPlaces?m.addTo(mapInst):mapInst.removeLayer(m));
+}
+
+function onNodeClick(id){
+  const n=NODES[id];
+  openRouteFinder();
+  const sel=document.getElementById('sel-from');
+  if(!sel.value) sel.value=id;
+  else document.getElementById('sel-to').value=id;
+}
+
+function populateSelects(){
+  const opts=Object.entries(NODES).map(([id,n])=>`<option value="${id}">${n.name}</option>`).join('');
+  document.getElementById('sel-from').innerHTML='<option value="">Select origin...</option>'+opts;
+  document.getElementById('sel-to').innerHTML='<option value="">Select destination...</option>'+opts;
+}
+
+function seededRng(seed){const x=Math.sin(seed)*10000;return x-Math.floor(x);}
+function predictCong(edgeId,hour){
+  const edge=EDGES.find(e=>e.id===edgeId)||EDGES.find(e=>e.id===edgeId.replace('_R',''));
+  const type=edge?edge.type:'arterial';
+  const profile=PROFILES[type]||PROFILES.arterial;
+  const base=profile[hour%24];
+  const seed=edgeId.split('').reduce((a,c)=>a+c.charCodeAt(0),0);
+  const noise=(seededRng(seed+hour*31)-0.5)*16;
+  let cong=Math.max(0,Math.min(100,base+noise));
+  if(incidents[edgeId.replace('_R','')])cong=Math.min(100,cong*incidents[edgeId.replace('_R','')]);
+  const limit=SPEED_LIMITS[type]||50;
+  const speed=limit*Math.max(0.05,1-Math.pow(cong/100,1.4));
+  const len=edge?edge.len:1.5;
+  const travelTime=(len/Math.max(speed,1))*60;
+  return{congestion:+cong.toFixed(1),speed:+speed.toFixed(1),travelTime:+travelTime.toFixed(2),
+    level:cong<25?'FREE FLOW':cong<45?'LIGHT':cong<65?'MODERATE':cong<80?'HEAVY':'SEVERE'};
+}
+function getCong(p){if(p<25)return'#00e89a';if(p<45)return'#80ff44';if(p<65)return'#ffc840';if(p<80)return'#ff6040';return'#ff3057';}
+
+function updateMap(){
+  const h=parseInt(document.getElementById('hour-slider').value);
+  curHour=h;
+  document.getElementById('hour-pill').textContent=String(h).padStart(2,'0')+':00';
+  let sum=0;
+  EDGES.forEach(edge=>{const pred=predictCong(edge.id,h);sum+=pred.congestion;drawEdge(edge,pred);});
+  const avg=(sum/EDGES.length).toFixed(1);
+  const el=document.getElementById('city-avg-num');
+  el.textContent=avg+'%';el.style.color=getCong(+avg);
+}
+
+function drawEdge(edge,pred){
+  const color=getCong(pred.congestion);
+  const from=NODES[edge.from],to=NODES[edge.to];
+  const w={highway:8,arterial:6,ring:6,local:4,bypass:5}[edge.type]||5;
+  if(mapPolylines[edge.id]){mapPolylines[edge.id].glow.remove();mapPolylines[edge.id].line.remove();}
+  if(!mapInst)return;
+  const pts=[[from.lat,from.lng],[to.lat,to.lng]];
+  const glow=L.polyline(pts,{color,weight:w+5,opacity:.12}).addTo(mapInst);
+  const line=L.polyline(pts,{color,weight:w,opacity:.9,dashArray:edge.type==='bypass'?'8,4':null}).addTo(mapInst);
+  line.on('click',()=>{
+    line.bindPopup(`<b style="color:${color}">${edge.name}</b><br>Congestion: <b style="color:${color}">${pred.congestion}%</b><br>Speed: ${pred.speed} km/h<br>Travel time: ${pred.travelTime.toFixed(1)} min${incidents[edge.id]?'<br><span style="color:#ff3057">⚠️ INCIDENT</span>':''}`).openPopup();
+  });
+  mapPolylines[edge.id]={glow,line,pred};
+}
+
+function toggleLive(){
+  if(isLive){
+    clearInterval(liveInt);isLive=false;
+    document.getElementById('live-toggle').textContent='▶ Live';
+    document.getElementById('live-toggle').className='btn btn-p';
+    document.getElementById('hour-slider').disabled=false;
+  }else{
+    isLive=true;
+    document.getElementById('live-toggle').textContent='⏹ Stop';
+    document.getElementById('live-toggle').className='btn btn-r';
+    document.getElementById('hour-slider').disabled=true;
+    liveInt=setInterval(()=>{const h=new Date().getHours();document.getElementById('hour-slider').value=h;updateMap();},3500);
+  }
+}
+
+/* ══════════════════════════════════════
+   NEARBY PLACES
+══════════════════════════════════════ */
+let currentPlaceType='';
+function showNearbyPlaces(type){
+  currentPlaceType=type;
+  openRouteFinder();
+  const icons={hospital:'🏥',shops:'🛒',petrol:'⛽',restaurant:'🍽️',pharmacy:'💊'};
+  const places=NEARBY_PLACES[type]||[];
+  const titles={hospital:'NEARBY HOSPITALS',shops:'NEARBY SHOPS',petrol:'PETROL STATIONS',restaurant:'RESTAURANTS',pharmacy:'PHARMACIES'};
+  document.getElementById('rp-panel-title').textContent=titles[type]||'NEARBY PLACES';
+
+  // Remove old place markers
+  placeMarkers.forEach(m=>mapInst&&mapInst.removeLayer(m));
+  placeMarkers=[];
+
+  // Add markers on map
+  places.forEach((p,i)=>{
+    const icon=L.divIcon({
+      html:`<div style="background:${p.open?'rgba(0,207,255,.9)':'rgba(255,48,87,.7)'};border:2px solid #fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:.9rem;box-shadow:0 2px 8px rgba(0,0,0,.4)">${icons[type]||'📍'}</div>`,
+      className:'',iconSize:[26,26],iconAnchor:[13,13]
+    });
+    const m=L.marker([p.lat,p.lng],{icon}).addTo(mapInst);
+    m.bindPopup(`<b>${p.name}</b><br>${p.addr}<br><span style="color:${p.open?'#00e89a':'#ff3057'}">${p.open?'🟢 Open':'🔴 Closed'}</span><br>${p.dist} km away`,{maxWidth:180});
+    placeMarkers.push(m);
+  });
+
+  const html=`
+    <div style="margin-bottom:10px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <span style="font-family:var(--font-m);font-size:.62rem;color:var(--text3)">${places.length} locations found near you</span>
+        <span style="font-family:var(--font-m);font-size:.6rem;padding:2px 7px;border-radius:4px;background:rgba(0,232,154,.08);color:var(--c5);border:1px solid rgba(0,232,154,.2)">${places.filter(p=>p.open).length} Open</span>
+      </div>
+    </div>
+    ${places.map((p,i)=>`
+      <div class="place-card" onclick="navigateToPlace(${i},'${type}')">
+        <div class="pc-header">
+          <span class="pc-icon">${icons[type]||'📍'}</span>
+          <span class="pc-name">${p.name}</span>
+          <span class="pc-dist">${p.dist} km</span>
+        </div>
+        <div class="pc-addr">📍 ${p.addr}</div>
+        <div class="pc-tags">
+          <span class="pc-tag" style="${p.open?'':'background:rgba(255,48,87,.08);color:var(--c7);border-color:rgba(255,48,87,.2)'}">
+            ${p.open?'🟢 Open':'🔴 Closed'}
+          </span>
+          ${p.tags.map(t=>`<span class="pc-tag">${t}</span>`).join('')}
+        </div>
+      </div>`).join('')}
+    <div style="margin-top:10px;padding:9px 11px;background:var(--bg3);border-radius:8px;border:1px solid var(--border);font-family:var(--font-m);font-size:.62rem;color:var(--text3);line-height:1.7">
+      💡 Click any card to get directions.<br>📍 Pins shown on map. Click map to set route.
+    </div>`;
+
+  document.getElementById('route-panel-body').innerHTML=`
+    <div style="margin-bottom:12px">
+      <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px">
+        ${['hospital','shops','petrol','restaurant','pharmacy'].map(t=>`
+          <button onclick="showNearbyPlaces('${t}')" style="padding:5px 10px;border-radius:20px;border:1px solid ${t===type?'rgba(0,207,255,.35)':'var(--border)'};background:${t===type?'rgba(0,207,255,.08)':'var(--bg3)'};color:${t===type?'var(--c1)':'var(--text2)'};font-family:var(--font-m);font-size:.62rem;cursor:pointer">
+            ${['🏥','🛒','⛽','🍽️','💊'][['hospital','shops','petrol','restaurant','pharmacy'].indexOf(t)]} ${t}
+          </button>`).join('')}
+      </div>
+      ${html}
+    </div>`;
+}
+
+function navigateToPlace(idx,type){
+  const places=NEARBY_PLACES[type]||[];
+  const p=places[idx];
+  if(!p||!mapInst)return;
+  mapInst.flyTo([p.lat,p.lng],16,{duration:1});
+  addBotMessage(`Navigating you to <b>${p.name}</b>! It's ${p.dist} km away and is currently ${p.open?'<span style="color:var(--c5)">open ✅</span>':'<span style="color:var(--c7)">closed ❌</span>'}. ${p.open?'Great choice!':'You may want to check another nearby option.'}`,null,'route');
+}
+
+/* ══════════════════════════════════════
+   ROUTE FINDER
+══════════════════════════════════════ */
+function openRouteFinder(){
+  document.getElementById('route-panel').classList.add('open');
+}
+function closeRoutePanel(){
+  document.getElementById('route-panel').classList.remove('open');
+  clearRoutes();
+  placeMarkers.forEach(m=>mapInst&&mapInst.removeLayer(m));
+  placeMarkers=[];
+}
+
+function showRouteFinder(){
+  openRouteFinder();
+  document.getElementById('rp-panel-title').textContent='ROUTE FINDER';
+  document.getElementById('route-panel-body').innerHTML=`
+    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:10px">
+      <div><div class="form-lbl">🟢 FROM</div><select id="sel-from"></select></div>
+      <div><div class="form-lbl">🔴 TO</div><select id="sel-to"></select></div>
+      <div><div class="form-lbl">⏱ OPTIMIZE</div>
+        <select id="sel-optimize">
+          <option value="time">⏱ Fastest</option>
+          <option value="congestion">🟢 Least Congested</option>
+          <option value="distance">📏 Shortest</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-p" style="flex:1;justify-content:center;font-size:.76rem" onclick="findRoutes()">🔍 Find Routes</button>
+        <button class="btn btn-g" onclick="clearRoutes()">✕</button>
+      </div>
+    </div>
+    <div id="route-results">
+      <div style="color:var(--text3);font-family:var(--font-m);font-size:.7rem;text-align:center;margin-top:20px">Select origin and destination</div>
+    </div>`;
+  populateSelects();
+}
+
+function clearRoutes(){
+  routePolylines.forEach(lines=>lines&&lines.forEach&&lines.forEach(l=>l&&l.remove&&l.remove()));
+  routePolylines=[];
+}
+
+function dijkstra(startId,endId,hour,mode='time',blocked=[]){
+  const dist={},prev={},prevEdge={},vis=new Set();
+  Object.keys(NODES).forEach(id=>{dist[id]=Infinity;prev[id]=null;prevEdge[id]=null;});
+  dist[startId]=0;
+  const pq=[[0,startId]];
+  while(pq.length>0){
+    pq.sort((a,b)=>a[0]-b[0]);
+    const[cost,u]=pq.shift();
+    if(vis.has(u))continue;
+    vis.add(u);
+    if(u===endId)break;
+    for(const{to,edge}of(ADJ[u]||[])){
+      const eid=edge.id.replace('_R','');
+      if(blocked.includes(eid))continue;
+      const pred=predictCong(eid,hour);
+      const w=mode==='time'?pred.travelTime:mode==='congestion'?pred.congestion*(edge.len||1)/10:(edge.len||1);
+      const alt=dist[u]+w;
+      if(alt<dist[to]){dist[to]=alt;prev[to]=u;prevEdge[to]=edge;pq.push([alt,to]);}
+    }
+  }
+  if(dist[endId]===Infinity)return null;
+  const path=[],edgePath=[];let cur=endId;
+  while(cur!==null){path.unshift(cur);if(prevEdge[cur])edgePath.unshift(prevEdge[cur]);cur=prev[cur];}
+  return{path,edgePath,cost:dist[endId]};
+}
+
+function findAlternateRoutes(from,to,hour,mode='time'){
+  const routes=[];
+  const r0=dijkstra(from,to,hour,mode,[]);
+  if(!r0)return[];
+  routes.push({...r0,label:'PRIMARY',idx:0});
+  const sorted=[...r0.edgePath].sort((a,b)=>predictCong(b.id.replace('_R',''),hour).congestion-predictCong(a.id.replace('_R',''),hour).congestion);
+  if(sorted.length>0){const r1=dijkstra(from,to,hour,mode,[sorted[0].id.replace('_R','')]);if(r1&&r1.path.join()!==r0.path.join())routes.push({...r1,label:'ALT 1',idx:1});}
+  if(sorted.length>1){const r2=dijkstra(from,to,hour,mode,[sorted[0].id.replace('_R',''),sorted[1].id.replace('_R','')]);if(r2&&!routes.some(r=>r.path.join()===r2.path.join()))routes.push({...r2,label:'ALT 2',idx:2});}
+  return routes.slice(0,3).map(r=>{
+    let tt=0,td=0,tc=0,cnt=0;
+    r.edgePath.forEach(e=>{const eid=e.id.replace('_R','');const edge=EDGES.find(ed=>ed.id===eid)||{len:1};const pred=predictCong(eid,hour);tt+=pred.travelTime;td+=edge.len||1;tc+=pred.congestion;cnt++;});
+    return{...r,totalTime:+tt.toFixed(1),totalDist:+td.toFixed(1),avgCong:cnt?+(tc/cnt).toFixed(1):0};
+  });
+}
+
+function findRoutes(){
+  const from=document.getElementById('sel-from')?.value;
+  const to=document.getElementById('sel-to')?.value;
+  const mode=document.getElementById('sel-optimize')?.value||'time';
+  if(!from||!to){alert('Select both origin and destination.');return;}
+  if(from===to){alert('Origin and destination must be different.');return;}
+  clearRoutes();
+  const routes=findAlternateRoutes(from,to,curHour,mode);
+  if(!routes.length){document.getElementById('route-results').innerHTML='<div style="color:var(--c7);font-family:var(--font-m);font-size:.75rem;text-align:center;margin-top:20px">⚠️ No route found.</div>';return;}
+
+  const RCOLS=['#a78bfa','#34d399','#fb923c'];
+  routes.forEach((route,i)=>{
+    const color=RCOLS[i];const lines=[];
+    route.edgePath.forEach(e=>{
+      const eid=e.id.replace('_R','');
+      const edge=EDGES.find(ed=>ed.id===eid);if(!edge)return;
+      const fNode=NODES[e.id.endsWith('_R')?edge.to:edge.from];
+      const tNode=NODES[e.id.endsWith('_R')?edge.from:edge.to];
+      const g=L.polyline([[fNode.lat,fNode.lng],[tNode.lat,tNode.lng]],{color,weight:14,opacity:.15}).addTo(mapInst);
+      const l=L.polyline([[fNode.lat,fNode.lng],[tNode.lat,tNode.lng]],{color,weight:i===0?7:5,opacity:i===0?1:.75,dashArray:i===0?null:'12,6'}).addTo(mapInst);
+      lines.push(g,l);
+    });
+    routePolylines.push(lines);
+  });
+
+  const allPts=routes[0].path.map(nid=>{const n=NODES[nid];return[n.lat,n.lng];});
+  if(allPts.length&&mapInst)mapInst.fitBounds(allPts,{padding:[40,40]});
+
+  const fromName=NODES[from]?.name||from;
+  const toName=NODES[to]?.name||to;
+  const html=routes.map((r,i)=>`
+    <div class="route-card${i===0?' act':''}" onclick="document.querySelectorAll('.route-card').forEach((c,j)=>c.classList.toggle('act',j===${i}))">
+      <div class="rc-head">
+        <div class="rc-lbl" style="color:${RCOLS[i]}">${r.label}</div>
+        ${i===0?'<span style="font-family:var(--font-m);font-size:.57rem;padding:2px 7px;border-radius:4px;background:rgba(0,207,255,.1);color:var(--c1);border:1px solid rgba(0,207,255,.2)">BEST</span>':''}
+      </div>
+      <div class="rc-stats">
+        <div class="rc-stat"><div class="rc-stat-val" style="color:${RCOLS[i]}">${r.totalTime}<small style="font-size:.6rem">m</small></div><div class="rc-stat-lbl">ETA</div></div>
+        <div class="rc-stat"><div class="rc-stat-val" style="color:${getCong(r.avgCong)}">${r.avgCong}<small style="font-size:.6rem">%</small></div><div class="rc-stat-lbl">CONG</div></div>
+        <div class="rc-stat"><div class="rc-stat-val">${r.totalDist}<small style="font-size:.6rem">km</small></div><div class="rc-stat-lbl">DIST</div></div>
+      </div>
+    </div>`).join('');
+
+  document.getElementById('route-results').innerHTML=`
+    <div style="font-family:var(--font-m);font-size:.62rem;color:var(--text3);margin-bottom:10px;padding:0 2px">
+      📍 ${fromName} → ${toName}
+    </div>${html}`;
+}
+
+/* ══════════════════════════════════════
+   INCIDENTS
+══════════════════════════════════════ */
+const INC_TYPES=['🚧 Construction','🚗 Accident','🌧 Flooding','🔥 Breakdown','🚔 Police'];
+function addRandomIncident(){
+  const edge=EDGES[Math.floor(Math.random()*EDGES.length)];
+  incidents[edge.id]=1.8+Math.random();
+  updateMap();
+}
+function clearAll(){
+  clearRoutes();incidents={};placeMarkers.forEach(m=>mapInst&&mapInst.removeLayer(m));placeMarkers=[];
+  updateMap();
+}
+
+/* ══════════════════════════════════════
+   CONTACTS / FRIENDS
+══════════════════════════════════════ */
+const CONTACT_COLORS=['#00cfff','#a78bfa','#00e89a','#ffc840','#ff6040','#ff3057'];
+
+function initDefaultContacts(){
+  const defaults=[
+    {name:"Priya Sharma",phone:"+91 98765 43211",lat:12.9750,lng:77.5980,online:true},
+    {name:"Rahul Kumar",phone:"+91 87654 32100",lat:12.9450,lng:77.6150,online:true},
+    {name:"Anjali Reddy",phone:"+91 76543 21098",lat:13.0010,lng:77.5760,online:false},
+    {name:"Dev Patel",phone:"+91 65432 10987",lat:12.9620,lng:77.5620,online:true},
+  ];
+  defaults.forEach(c=>addContactToList(c));
+}
+
+function openAddContact(){document.getElementById('add-contact-modal').classList.add('show');}
+function closeAddContact(){document.getElementById('add-contact-modal').classList.remove('show');}
+function addContact(){
+  const name=document.getElementById('c-name-in').value.trim();
+  const phone=document.getElementById('c-phone-in').value.trim();
+  if(!name){alert('Please enter a contact name.');return;}
+  // Simulate random location near city center
+  const lat=12.9616+(Math.random()-.5)*.08;
+  const lng=77.5946+(Math.random()-.5)*.12;
+  addContactToList({name,phone:phone||'+91 XXXXX XXXXX',lat,lng,online:Math.random()>.3});
+  document.getElementById('c-name-in').value='';
+  document.getElementById('c-phone-in').value='';
+  document.getElementById('c-email-in').value='';
+  closeAddContact();
+}
+
+function addContactToList(c){
+  const idx=contacts.length;
+  const color=CONTACT_COLORS[idx%CONTACT_COLORS.length];
+  contacts.push({...c,color});
+
+  // Add map marker
+  if(mapInst){
+    const distKm=(Math.sqrt(Math.pow(c.lat-12.9716,2)+Math.pow(c.lng-77.5946,2))*111).toFixed(1);
+    const icon=L.divIcon({
+      html:`<div style="position:relative"><div style="background:${color};border:2px solid #fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.75rem;color:#000;box-shadow:0 0 12px ${color}80">${c.name[0]}</div>${c.online?`<div style="position:absolute;bottom:0;right:0;width:8px;height:8px;border-radius:50%;background:#00e89a;border:1.5px solid #0d1520;"></div>`:''}</div>`,
+      className:'',iconSize:[30,30],iconAnchor:[15,15]
+    });
+    const marker=L.marker([c.lat,c.lng],{icon});
+    marker.bindPopup(`<b style="color:${color}">${c.name}</b><br>${c.phone}<br>${c.online?'<span style="color:#00e89a">🟢 Online</span>':'<span style="color:#666">⚫ Offline</span>'}<br><small>${distKm} km from City Center</small>`);
+    if(showContacts)marker.addTo(mapInst);
+    contactMarkers.push(marker);
+  }
+  renderContactList();
+}
+
+function renderContactList(){
+  document.getElementById('contact-list').innerHTML=contacts.map((c,i)=>{
+    const distKm=(Math.sqrt(Math.pow(c.lat-12.9716,2)+Math.pow(c.lng-77.5946,2))*111).toFixed(1);
+    const area=Object.values(NODES).sort((a,b)=>Math.abs(a.lat-c.lat)+Math.abs(a.lng-c.lng)-Math.abs(b.lat-c.lat)-Math.abs(b.lng-c.lng))[0];
+    return`<div class="contact-item${c.online?' online':''}" onclick="focusContact(${i})">
+      <div class="c-avatar" style="background:${c.color}20;border:1.5px solid ${c.color}50;color:${c.color}">${c.name[0]}</div>
+      <div class="c-info">
+        <div class="c-name">${c.name}</div>
+        <div class="c-loc">📍 Near ${area.name.split(' ')[0]}</div>
+      </div>
+      ${c.online?`<div class="c-online-dot"></div>`:`<span style="font-family:var(--font-m);font-size:.58rem;color:var(--text4)">Offline</span>`}
+      <span class="c-dist">${distKm}km</span>
+    </div>`;
+  }).join('');
+}
+
+function focusContact(i){
+  if(!mapInst||!contacts[i])return;
+  mapInst.flyTo([contacts[i].lat,contacts[i].lng],15,{duration:1});
+  contactMarkers[i]&&contactMarkers[i].openPopup();
+}
+
+/* ══════════════════════════════════════
+   AI CHATBOT — NOVA
+══════════════════════════════════════ */
+const BOT_RESPONSES={
+  greeting:[
+    "Hello! I'm NOVA, your Bengaluru traffic AI assistant. I can help you find routes, locate hospitals, shops, petrol stations, track your friends, and much more. What would you like to know today? 😊",
+    "Hi there! Welcome to Traffic Twin. I'm NOVA — your personal navigator for Bengaluru. Ask me about traffic, routes, nearby places, or anything else! 🌐",
+  ],
+  traffic:[
+    `The current city average congestion is around {avg}%. MG Road is seeing heavy traffic right now at this hour. NH-48 North is flowing freely. I recommend avoiding the CBD corridors during peak hours.`,
+    `Traffic update: City avg is {avg}%. Indiranagar and Koramangala are experiencing moderate congestion. Outer Ring Road is relatively clear. Want me to find you an alternate route? 🚗`,
+  ],
+  hospital:[
+    `The nearest hospital to City Center is Apollo Hospital on Bannerghatta Rd, just 2.1 km away and open 24/7. They have emergency and ICU facilities. Manipal Hospital is another great option at 3.4 km. Want directions? 🏥`,
+    `I found {count} hospitals near you. Apollo and Manipal are the top-rated ones, both open 24/7. Fortis Hospital is great for trauma care. Should I show them on the map?`,
+  ],
+  shops:[
+    `There are {count} shops near you! BigBasket Now in Koramangala offers 10-minute delivery. Reliance Smart on Indiranagar 100ft Rd is the nearest supermarket at 1.2 km. D-Mart in Banashankari has the best prices. 🛒`,
+    `For grocery shopping: BigBasket Now (0.8km), Reliance Smart (1.2km), More Supermarket (2.3km). Lulu Mall in Hebbal is great for weekend shopping at 5.5km. All are currently open! 🏪`,
+  ],
+  petrol:[
+    `The nearest petrol station is BPCL on MG Road, just 0.5 km away and open 24/7! Indian Oil in Koramangala also has CNG and EV charging. Shell near Hebbal Flyover offers premium fuel and car wash services. ⛽`,
+    `4 petrol stations found near you! Closest is BPCL on MG Road (0.5km). Indian Oil in Koramangala even has EV charging points. Need directions to any of them?`,
+  ],
+  route:[
+    `I can help you plan your route! Just go to the Map tab and click "Find Routes", or tell me your origin and destination and I'll suggest the best path. Which area are you heading to? 🗺️`,
+    `For route planning, I'm calculating the optimal path using Dijkstra's algorithm with real-time congestion data. Currently the fastest routes avoid the CBD corridors. Where are you headed?`,
+  ],
+  congestion:[
+    `Current congestion levels: NH-44 South is SEVERE at peak hour. MG Road is HEAVY. Outer Ring Road is MODERATE. NICE Road and Western Bypass are FREE FLOW — I'd recommend those for longer journeys. 🚦`,
+  ],
+  friends:[
+    `I can see {count} of your contacts on the map right now! {names} are currently near you. Click the "Friends" toggle on the map to see their live locations. You can also add more contacts from the sidebar. 👥`,
+  ],
+  weather:[
+    `I don't have real-time weather data, but for Bengaluru today — if it's the monsoon season (June-September), expect rain-related slowdowns on Hosur Road and Outer Ring Road. The city experiences about 85 rainy days per year. ☔`,
+  ],
+  default:[
+    `That's an interesting question! I'm primarily specialized in Bengaluru traffic, routes, and nearby services. Could you ask me about roads, congestion, hospitals, shops, or your friends' locations?`,
+    `I understand you're looking for help! As your traffic navigator, I'm best at finding routes, nearby places (hospitals, shops, petrol), and showing you where your contacts are. What would you like to explore? 🌐`,
+  ],
+};
+
+const QUICK_REPLIES=[
+  ["🏥 Nearby hospitals","⛽ Nearest petrol","🛒 Find shops","🗺️ Best route now"],
+  ["🚦 Current traffic","👥 Where are friends?","⚠️ Road incidents","🌙 Avoid traffic"],
+  ["🏥 Emergency hospital","🛒 24hr shops","📍 Shortest route","🚗 Fastest route"],
+];
+
+let qrIdx=0;
+function getQuickReplies(){const qr=QUICK_REPLIES[qrIdx%QUICK_REPLIES.length];qrIdx++;return qr;}
+
+function initChat(){
+  setTimeout(()=>{
+    addBotMessage(BOT_RESPONSES.greeting[0],getQuickReplies(),'greeting');
+  },600);
+}
+
+function addBotMessage(text,quickReplies=null,type='info'){
+  const msgs=document.getElementById('chat-msgs');
+  const ts=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+  const qrHtml=quickReplies?`<div class="quick-replies">${quickReplies.map(r=>`<button class="qr-btn" onclick="handleQuickReply('${r}')">${r}</button>`).join('')}</div>`:'';
+  const div=document.createElement('div');
+  div.className='msg ai';
+  div.innerHTML=`<div class="msg-avatar">🤖</div><div><div class="msg-bubble">${text}${qrHtml}</div><div class="msg-time">${ts}</div></div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop=msgs.scrollHeight;
+  if(voiceEnabled&&synth)speakText(text.replace(/<[^>]*>/g,''));
+}
+
+function addUserMessage(text){
+  const msgs=document.getElementById('chat-msgs');
+  const ts=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+  const uname=curUser.name.split(' ')[0];
+  const div=document.createElement('div');
+  div.className='msg user';
+  div.innerHTML=`<div class="msg-avatar">${uname[0]}</div><div><div class="msg-bubble">${text}</div><div class="msg-time">${ts}</div></div>`;
+  document.getElementById('chat-msgs').appendChild(div);
+  document.getElementById('chat-msgs').scrollTop=document.getElementById('chat-msgs').scrollHeight;
+}
+
+function showTyping(){
+  const msgs=document.getElementById('chat-msgs');
+  const div=document.createElement('div');
+  div.className='msg ai';div.id='typing-msg';
+  div.innerHTML=`<div class="msg-avatar">🤖</div><div class="msg-bubble"><div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div></div>`;
+  msgs.appendChild(div);msgs.scrollTop=msgs.scrollHeight;
+}
+function hideTyping(){const el=document.getElementById('typing-msg');if(el)el.remove();}
+
+function processMessage(text){
+  const low=text.toLowerCase();
+  const avg=(EDGES.reduce((s,e)=>s+predictCong(e.id,curHour).congestion,0)/EDGES.length).toFixed(1);
+  const onlineContacts=contacts.filter(c=>c.online);
+
+  let response,qr;
+
+  if(low.match(/hi|hello|hey|namaste|good\s*(morning|evening|afternoon)/)){
+    response=BOT_RESPONSES.greeting[Math.floor(Math.random()*BOT_RESPONSES.greeting.length)];
+    qr=getQuickReplies();
+  } else if(low.match(/hospital|emergency|doctor|clinic|medical|ambulance/)){
+    response=BOT_RESPONSES.hospital[Math.floor(Math.random()*BOT_RESPONSES.hospital.length)].replace('{count}',NEARBY_PLACES.hospital.length);
+    qr=['📍 Show on map','🏥 Get directions','🚑 Emergency contact','🔙 Back'];
+    setTimeout(()=>showNearbyPlaces('hospital'),1000);
+  } else if(low.match(/shop|grocery|supermarket|market|mall|buy|purchase|store/)){
+    response=BOT_RESPONSES.shops[Math.floor(Math.random()*BOT_RESPONSES.shops.length)].replace('{count}',NEARBY_PLACES.shops.length);
+    qr=['🛒 Show all shops','🏪 24hr shops','🏬 Nearest mall','🔙 Back'];
+    setTimeout(()=>showNearbyPlaces('shops'),1000);
+  } else if(low.match(/petrol|fuel|gas|diesel|cng|ev.*charge|charging/)){
+    response=BOT_RESPONSES.petrol[Math.floor(Math.random()*BOT_RESPONSES.petrol.length)];
+    qr=['⛽ Show on map','🔌 EV charging','🚗 Get directions','🔙 Back'];
+    setTimeout(()=>showNearbyPlaces('petrol'),1000);
+  } else if(low.match(/restaurant|food|eat|hungry|dine|lunch|dinner|breakfast|biryani/)){
+    response="Great choice! MTR on Lalbagh Road is legendary for South Indian breakfast. Meghana Foods in Koramangala serves the best biryani. Toit Brewpub in Indiranagar is perfect for evenings! 🍽️";
+    qr=['🍽️ Show restaurants','🍚 Best biryani','☕ Cafes nearby','🔙 Back'];
+    setTimeout(()=>showNearbyPlaces('restaurant'),1000);
+  } else if(low.match(/pharmacy|medicine|medical store|chemist|drug/)){
+    response="MedPlus on MG Road is the nearest pharmacy, just 0.4 km away and open 24/7! Apollo Pharmacy on Indiranagar also does home delivery of medicines. 💊";
+    qr=['💊 Show pharmacies','🏥 Nearby hospitals','🔙 Back','❓ Ask more'];
+    setTimeout(()=>showNearbyPlaces('pharmacy'),1000);
+  } else if(low.match(/traffic|congestion|jam|slow|rush|road/)){
+    response=BOT_RESPONSES.traffic[Math.floor(Math.random()*BOT_RESPONSES.traffic.length)].replace('{avg}',avg);
+    qr=['🗺️ Open map','🛣️ Find route','⚠️ See incidents','🔙 Back'];
+  } else if(low.match(/route|direction|navigate|go|travel|reach|how.*get/)){
+    response=BOT_RESPONSES.route[Math.floor(Math.random()*BOT_RESPONSES.route.length)];
+    qr=['🗺️ Open route finder','🚗 Fastest route','🟢 Avoid traffic','🔙 Back'];
+    setTimeout(()=>{switchTab('map');openRouteFinder();showRouteFinder();},1200);
+  } else if(low.match(/friend|contact|family|relative|where.*is|location of/)){
+    const names=onlineContacts.slice(0,2).map(c=>c.name.split(' ')[0]).join(' and ');
+    response=BOT_RESPONSES.friends[0].replace('{count}',onlineContacts.length).replace('{names}',names||'your contacts');
+    qr=['👥 Show on map','📍 Track location','➕ Add contact','🔙 Back'];
+  } else if(low.match(/weather|rain|monsoon|temperature/)){
+    response=BOT_RESPONSES.weather[0];
+    qr=['🚗 Check traffic','🌧 Monsoon routes','🏠 Stay safe','🔙 Back'];
+  } else if(low.match(/signal|traffic light|junction|intersection|optimize/)){
+    response="I'm analyzing signal timings using Webster's optimal algorithm! City Center junction currently has the highest delay. Hebbal sees the most traffic volume. Want me to optimize a specific junction? 🚦";
+    qr=['🚦 Signal AI','🔄 Optimize now','📊 See results','🔙 Back'];
+    setTimeout(()=>switchTab('optimizer'),1200);
+  } else if(low.match(/help|what.*do|features|capabilities/)){
+    response=`Here's what I can do for you, ${curUser.name.split(' ')[0]}! 😊<br><br>
+    🗺️ <b>Routes</b> — Find fastest, least congested, or shortest paths<br>
+    🏥 <b>Hospitals</b> — Locate nearby hospitals with emergency info<br>
+    🛒 <b>Shops</b> — Find supermarkets, malls, grocery stores<br>
+    ⛽ <b>Petrol</b> — Nearest fuel stations with EV charging<br>
+    👥 <b>Friends</b> — Track contacts on the map<br>
+    🚦 <b>Signals</b> — AI-powered traffic light optimization<br>
+    ⚠️ <b>Incidents</b> — Report and avoid road incidents`;
+    qr=getQuickReplies();
+  } else if(low.match(/satellite|map mode|terrain|dark mode|normal map/)){
+    if(low.includes('satellite')){setMapMode('satellite');response="Switched to 🛰️ Satellite view! You can now see actual buildings and roads from aerial imagery. Switch back anytime using the map mode buttons.";}
+    else if(low.includes('terrain')){setMapMode('terrain');response="Switched to 🏔️ Terrain view! Great for seeing elevation and geographical features around Bengaluru.";}
+    else if(low.includes('dark')){setMapMode('dark');response="Switched to 🌙 Dark map mode! Perfect for night navigation.";}
+    else{setMapMode('normal');response="Switched to 🗺️ Normal map mode! Standard dark city map is now active.";}
+    qr=['🛰️ Satellite','🌙 Dark mode','🏔️ Terrain','🗺️ Normal'];
+    setTimeout(()=>switchTab('map'),800);
+  } else if(low.match(/thank|thanks|great|awesome|perfect|nice|good/)){
+    response=`You're welcome, ${curUser.name.split(' ')[0]}! 😊 Always here to help you navigate Bengaluru. Is there anything else you'd like to know?`;
+    qr=getQuickReplies();
+  } else {
+    response=BOT_RESPONSES.default[Math.floor(Math.random()*BOT_RESPONSES.default.length)];
+    qr=getQuickReplies();
+  }
+  return{response,qr};
+}
+
+function sendUserMessage(){
+  const input=document.getElementById('chat-input');
+  const text=input.value.trim();
+  if(!text||isTyping)return;
+  input.value='';
+  addUserMessage(text);
+  isTyping=true;
+  showTyping();
+  setTimeout(()=>{
+    hideTyping();
+    const{response,qr}=processMessage(text);
+    addBotMessage(response,qr);
+    isTyping=false;
+  },800+Math.random()*600);
+}
+
+function handleQuickReply(text){
+  addUserMessage(text);
+  isTyping=true;
+  showTyping();
+  setTimeout(()=>{
+    hideTyping();
+    const cleaned=text.replace(/^[^\w\s]+\s*/,'');
+    const{response,qr}=processMessage(cleaned+' '+text);
+    addBotMessage(response,qr);
+    isTyping=false;
+  },600+Math.random()*400);
+}
+
+function chatKeydown(e){
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendUserMessage();}
+}
+
+/* ══════════════════════════════════════
+   VOICE ASSISTANT
+══════════════════════════════════════ */
+let recognition=null;
+function toggleVoice(){
+  const btn=document.getElementById('voice-btn');
+  const wave=document.getElementById('voice-wave');
+  if(!voiceEnabled){
+    voiceEnabled=true;
+    btn.classList.add('listening');
+    btn.textContent='🔴 Listening...';
+    wave.classList.add('active');
+    startListening();
+    addBotMessage("🎙️ Voice mode activated! Speak now — I'm listening. Ask me about traffic, hospitals, shops, or routes.",null,'voice');
+  }else{
+    voiceEnabled=false;
+    btn.classList.remove('listening');
+    btn.textContent='🎙️ Voice';
+    wave.classList.remove('active');
+    recognition&&recognition.stop();
+    addBotMessage("Voice mode turned off. You can type your questions anytime! ⌨️",null,'info');
+  }
+}
+
+function startListening(){
+  if(!('webkitSpeechRecognition' in window)&&!('SpeechRecognition' in window)){
+    addBotMessage("Voice recognition isn't supported in this browser. Please use Chrome for voice features! 🎙️",null,'info');
+    voiceEnabled=false;
+    document.getElementById('voice-btn').textContent='🎙️ Voice';
+    document.getElementById('voice-btn').classList.remove('listening');
+    document.getElementById('voice-wave').classList.remove('active');
+    return;
+  }
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  recognition=new SR();
+  recognition.lang='en-IN';recognition.continuous=false;recognition.interimResults=false;
+  recognition.onresult=e=>{
+    const text=e.results[0][0].transcript;
+    addUserMessage('🎙️ "'+text+'"');
+    const{response,qr}=processMessage(text);
+    setTimeout(()=>addBotMessage(response,qr),500);
+    if(voiceEnabled)setTimeout(startListening,1500);
+  };
+  recognition.onerror=()=>{if(voiceEnabled)setTimeout(startListening,2000);};
+  recognition.onend=()=>{if(voiceEnabled)setTimeout(startListening,1000);};
+  recognition.start();
+}
+
+function speakText(text){
+  if(!synth)return;
+  synth.cancel();
+  const utt=new SpeechSynthesisUtterance(text.substring(0,200));
+  utt.lang='en-IN';utt.rate=1.0;utt.pitch=1.1;
+  const voices=synth.getVoices();
+  const indVoice=voices.find(v=>v.lang==='en-IN'||v.name.includes('India'));
+  if(indVoice)utt.voice=indVoice;
+  synth.speak(utt);
+}
+
+/* ══════════════════════════════════════
+   SIGNAL AI OPTIMIZER
+══════════════════════════════════════ */
+function initOptimizer(){
+  renderJuncList();
+  runOpt();
+}
+
+function renderJuncList(){
+  document.getElementById('junc-list').innerHTML=JUNCTIONS.map(j=>`
+    <button class="junc-btn${j.id===curJunc.id?' active':''}" onclick="selJunc('${j.id}')">
+      <span style="font-family:var(--font-m);font-size:.63rem;background:var(--bg0);padding:2px 6px;border-radius:3px">${j.id}</span>
+      <span style="font-size:.78rem;font-weight:600">${j.name}</span>
+    </button>`).join('');
+}
+
+function selJunc(id){curJunc=JUNCTIONS.find(j=>j.id===id);renderJuncList();runOpt();}
+
+function websterOpt(volumes,cycle=120){
+  const dirs=Object.keys(volumes),sat=1800,lost=4,L=lost*dirs.length;
+  const fr={};dirs.forEach(d=>{fr[d]=volumes[d]/sat;});
+  let Y=dirs.reduce((s,d)=>s+fr[d],0);if(Y>=1)Y=0.9;
+  const C=Math.max(60,Math.min(180,(1.5*L+5)/(1-Y)));
+  const Teff=C-L;const greens={};
+  dirs.forEach(d=>{greens[d]=Math.max(10,Math.round((fr[d]/Math.max(Y,.001))*Teff));});
+  return{cycle:Math.round(C),greens};
+}
+
+function compDelay(timings,volumes){
+  const dirs=Object.keys(timings);
+  const cycle=dirs.reduce((s,d)=>s+timings[d],0)+dirs.length*4;
+  let tot=0,cnt=0;
+  dirs.forEach(d=>{
+    const g=timings[d]||30,q=(volumes[d]||100)/3600,s=1800/3600;
+    const gr=g/Math.max(cycle,1),qr=Math.min(q/s,.95),den=2*(1-qr);
+    if(den<=0)return;tot+=cycle*Math.pow(1-gr,2)/den;cnt++;
+  });
+  return cnt?tot/cnt:40;
+}
+
+function runOpt(){
+  if(!curJunc)return;
+  const j=curJunc;
+  document.getElementById('opt-jname').textContent=j.name;
+  const sf=[.3,.2,.15,.1,.15,.4,.8,1,.9,.7,.6,.65,.7,.65,.6,.7,.85,1,.9,.75,.6,.5,.4,.35][curHour];
+  const vols={};
+  Object.entries(j.volumes).forEach(([d,v])=>{vols[d]=Math.max(10,Math.round(v*sf*(0.9+Math.random()*.2)));});
+  const opt=websterOpt(vols,j.cycle);
+  const dirs=Object.keys(vols);
+  const cur={};dirs.forEach(d=>{cur[d]=Math.round(j.cycle/dirs.length)-4;});
+  const cd=compDelay(cur,vols),od=compDelay(opt.greens,vols);
+  const dr=Math.max(0,(cd-od)/cd*100),tp=dr*.6;
+  const ic=dr>20?'#00e89a':dr>10?'#ffc840':'#ff6040';
+
+  document.getElementById('result-cards').innerHTML=[
+    {val:`-${dr.toFixed(1)}%`,lbl:'Delay Reduction',color:ic,hi:true},
+    {val:`+${tp.toFixed(1)}%`,lbl:'Throughput',color:'#00e89a'},
+    {val:`${opt.cycle}s`,lbl:'Optimal Cycle',color:'#ffc840'},
+    {val:`${cd.toFixed(0)}→${od.toFixed(0)}s`,lbl:'Avg Delay',color:'#d4eaf5'},
+  ].map(c=>`<div class="rc2${c.hi?' hi':''}"><div class="rc2-val" style="color:${c.color}">${c.val}</div><div class="rc2-lbl">${c.lbl}</div></div>`).join('');
+
+  const dn={N:'North',S:'South',E:'East',W:'West'};
+  const maxDir=Object.entries(opt.greens).sort((a,b)=>b[1]-a[1])[0][0];
+  document.getElementById('reco-text').textContent=
+    dr>25?`High Impact: Prioritize ${dn[maxDir]}-bound with ${opt.greens[maxDir]}s green. ${dr.toFixed(0)}% delay reduction achievable.`:
+    dr>10?`Moderate Gain: Extend ${dn[maxDir]} phase to ${opt.greens[maxDir]}s. ${dr.toFixed(0)}% improvement possible.`:
+    `Near-optimal. ${dr.toFixed(0)}% minor gain through rebalancing.`;
+
+  document.getElementById('timing-tbody').innerHTML=Object.entries(opt.greens).map(([d,o])=>{
+    const c=cur[d]||30,dl=o-c;
+    return`<tr><td class="td-dir">${dn[d]||d}</td><td class="td-cur">${c}s</td><td class="td-opt">${o}s</td><td class="${dl>0?'td-pos':dl<0?'td-neg':''}">${dl>0?'+':''}${dl}s</td></tr>`;
+  }).join('');
+
+  updateSigDisplay(opt.greens);
+
+  // Nearby services at junction
+  const node=NODES[j.id];
+  const juncPlaces=NEARBY_PLACES.shops.filter(p=>Math.abs(p.lat-node.lat)<.02&&Math.abs(p.lng-node.lng)<.02);
+  const hosps=NEARBY_PLACES.hospital.filter(p=>Math.abs(p.lat-node.lat)<.04&&Math.abs(p.lng-node.lng)<.04);
+  const all=[...juncPlaces,...hosps];
+  document.getElementById('junc-nearby').innerHTML=all.length?all.map(p=>`
+    <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--bg3);border-radius:7px;margin-bottom:5px;border:1px solid var(--border)">
+      <span>${p.name.includes('Hospital')||p.name.includes('Apollo')?'🏥':'🛒'}</span>
+      <div style="flex:1;min-width:0"><div style="font-size:.78rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name}</div><div style="font-family:var(--font-m);font-size:.6rem;color:var(--text3)">${p.dist}km away</div></div>
+      <span style="font-family:var(--font-m);font-size:.6rem;color:${p.open?'var(--c5)':'var(--c7)'}">${p.open?'OPEN':'CLOSED'}</span>
+    </div>`).join(''):`<div style="font-family:var(--font-m);font-size:.68rem;color:var(--text3);text-align:center;padding:12px">No nearby services found at this junction</div>`;
+}
+
+const DIRS=['N','S','E','W'];
+function toggleSigSim(){
+  if(sigSim){
+    clearInterval(sigInt);sigSim=false;
+    document.getElementById('sim-btn').textContent='▶ Simulate';
+    DIRS.forEach(d=>{document.getElementById('sig-'+d).className='sig-phase red';});
+  }else{
+    sigSim=true;document.getElementById('sim-btn').textContent='⏹ Stop';
+    sigIdx=0;runSigCycle();sigInt=setInterval(runSigCycle,1600);
+  }
+}
+function runSigCycle(){
+  DIRS.forEach(d=>{document.getElementById('sig-'+d).className='sig-phase red';});
+  document.getElementById('sig-'+DIRS[sigIdx%4]).className='sig-phase green';sigIdx++;
+}
+function updateSigDisplay(greens){
+  ['N','S','E','W'].forEach(d=>{const el=document.getElementById('sigt-'+d);if(el)el.textContent=(greens[d]||'--')+'s';});
+}
+
+/* ══════════════════════════════════════
+   NAV & UTIL
+══════════════════════════════════════ */
+document.querySelectorAll('.nav-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>switchTab(btn.dataset.tab));
+});
+
+function switchTab(tab){
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById(`panel-${tab}`).classList.add('active');
+  if(tab==='map')setTimeout(()=>mapInst&&mapInst.invalidateSize(),100);
+  if(tab==='optimizer')initOptimizer();
+}
+
+function updateClock(){
+  document.getElementById('chip-time').textContent='🕐 '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+}
+setInterval(updateClock,1000);updateClock();
+
+document.getElementById('hour-slider').addEventListener('input',()=>{if(!isLive)updateMap();});
+</script>
+</body>
+</html>

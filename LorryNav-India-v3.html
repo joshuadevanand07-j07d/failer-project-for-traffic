@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LorryNav India v3 — Navigation + Food</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Barlow+Condensed:wght@300;400;600;700;800;900&family=Exo+2:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root {
+  --bg:#08111f; --panel:#0c1828; --card:#111e33; --border:#1a3050;
+  --amber:#f59e0b; --red:#ef4444; --green:#10b981; --blue:#38bdf8;
+  --orange:#f97316; --purple:#a855f7; --text:#e2e8f0; --muted:#64748b; --danger:#dc2626;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Exo 2',sans-serif;background:var(--bg);color:var(--text);height:100vh;overflow:hidden;}
+
+/* ====== LOGIN ====== */
+#loginPage{position:fixed;inset:0;z-index:9999;background:linear-gradient(135deg,#08111f,#0c1828,#08111f);display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.lbg{position:absolute;inset:0;overflow:hidden;pointer-events:none;}
+.particle{position:absolute;width:2px;height:2px;background:var(--amber);border-radius:50%;animation:pfloat linear infinite;}
+@keyframes pfloat{0%{transform:translateY(100vh);opacity:0}10%{opacity:1}90%{opacity:.4}100%{transform:translateY(-20px) translateX(var(--dx,0px));opacity:0}}
+.lbox{position:relative;z-index:2;background:rgba(11,21,36,.97);border:1px solid var(--border);border-radius:20px;padding:36px 38px;width:400px;max-width:95vw;box-shadow:0 40px 80px rgba(0,0,0,.85),0 0 0 1px rgba(245,158,11,.08);animation:popIn .5s cubic-bezier(.34,1.56,.64,1);}
+@keyframes popIn{from{opacity:0;transform:scale(.85) translateY(24px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.llogo{font-family:'Barlow Condensed',sans-serif;font-size:40px;font-weight:900;color:var(--amber);letter-spacing:3px;text-align:center;}
+.llogo span{color:#fff;}
+.lsub{font-size:11px;color:var(--muted);letter-spacing:2px;text-align:center;font-family:'Rajdhani',sans-serif;font-weight:600;margin-bottom:24px;margin-top:2px;}
+.atabs{display:flex;background:rgba(26,48,80,.4);border-radius:10px;padding:4px;margin-bottom:20px;}
+.atab{flex:1;padding:9px;text-align:center;border-radius:7px;cursor:pointer;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:15px;letter-spacing:1px;transition:all .2s;color:var(--muted);}
+.atab.on{background:var(--amber);color:#000;}
+.fg{margin-bottom:14px;}
+.fg label{display:block;font-size:10px;color:var(--muted);letter-spacing:1.5px;margin-bottom:5px;font-family:'Rajdhani',sans-serif;font-weight:700;}
+.iw{position:relative;}
+.iw .ico{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:15px;pointer-events:none;}
+.iw input,.iw select{width:100%;padding:12px 14px 12px 40px;}
+.fg input,.fg select{width:100%;background:rgba(26,48,80,.5);border:1px solid var(--border);border-radius:9px;padding:12px 14px;color:var(--text);font-family:'Exo 2',sans-serif;font-size:13px;outline:none;transition:all .2s;}
+.fg input:focus,.fg select:focus{border-color:var(--amber);box-shadow:0 0 0 3px rgba(245,158,11,.1);}
+.fg.err input,.fg.err select{border-color:var(--red);animation:shake .3s;}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.fg .em{font-size:11px;color:var(--red);margin-top:3px;display:none;}
+.fg.err .em{display:block;}
+.ptog{position:absolute;right:13px;top:50%;transform:translateY(-50%);cursor:pointer;color:var(--muted);}
+.ptog:hover{color:var(--amber);}
+.lbtn{width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#000;border:none;padding:13px;border-radius:9px;font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:17px;letter-spacing:2px;cursor:pointer;transition:all .2s;margin-top:4px;}
+.lbtn:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(245,158,11,.4);}
+.lbtn:disabled{opacity:.55;cursor:not-allowed;transform:none;}
+.dbtn{width:100%;background:transparent;color:var(--amber);border:1px solid var(--amber);padding:10px;border-radius:9px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:14px;letter-spacing:1px;cursor:pointer;transition:all .2s;margin-top:8px;}
+.dbtn:hover{background:rgba(245,158,11,.1);}
+.div{display:flex;align-items:center;gap:10px;margin:12px 0;color:var(--muted);font-size:11px;}
+.div::before,.div::after{content:'';flex:1;height:1px;background:var(--border);}
+.errb{background:rgba(239,68,68,.12);border:1px solid var(--red);border-radius:7px;padding:9px 12px;font-size:12px;color:var(--red);margin-bottom:12px;display:none;text-align:center;}
+.sucb{background:rgba(16,185,129,.12);border:1px solid var(--green);border-radius:7px;padding:9px 12px;font-size:12px;color:var(--green);margin-bottom:12px;display:none;text-align:center;}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(0,0,0,.3);border-top-color:#000;border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tmsg{text-align:center;font-size:12px;color:var(--muted);margin-top:12px;}
+.tmsg a{color:var(--amber);cursor:pointer;}
+
+/* ====== MAIN APP ====== */
+#mainApp{display:none;flex-direction:column;height:100vh;}
+header{background:var(--panel);border-bottom:2px solid var(--amber);padding:7px 14px;display:flex;align-items:center;gap:10px;z-index:1000;flex-shrink:0;}
+.hlogo{font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:900;color:var(--amber);letter-spacing:3px;white-space:nowrap;}
+.hlogo span{color:#fff;}
+.srch{flex:1;display:flex;gap:7px;max-width:580px;position:relative;}
+.srch input{flex:1;background:var(--card);border:1px solid var(--border);border-radius:7px;padding:8px 13px;color:var(--text);font-family:'Exo 2',sans-serif;font-size:13px;outline:none;transition:border .2s;}
+.srch input:focus{border-color:var(--amber);}
+.srch input::placeholder{color:var(--muted);}
+.hb{background:var(--amber);color:#000;border:none;padding:8px 14px;border-radius:7px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:13px;cursor:pointer;letter-spacing:1px;transition:all .2s;white-space:nowrap;}
+.hb:hover{background:#d97706;}
+.hb.ol{background:transparent;color:var(--amber);border:1px solid var(--amber);}
+.hb.ol:hover{background:var(--amber);color:#000;}
+.hb.sos{background:var(--danger);color:#fff;animation:sosBlink 2s ease-in-out infinite;}
+@keyframes sosBlink{0%,100%{box-shadow:0 0 0 2px rgba(220,38,38,.3)}50%{box-shadow:0 0 0 6px rgba(220,38,38,.1)}}
+.uinfo{display:flex;align-items:center;gap:8px;margin-left:auto;flex-shrink:0;}
+.uav{width:34px;height:34px;background:linear-gradient(135deg,var(--amber),#d97706);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-family:'Barlow Condensed',sans-serif;color:#000;font-size:15px;}
+.uname{font-size:12px;font-weight:600;}
+.clk{font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:700;padding:5px 10px;background:var(--card);border-radius:7px;border:1px solid var(--border);white-space:nowrap;}
+.lgout{background:transparent;color:var(--muted);border:1px solid var(--border);padding:5px 9px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:12px;cursor:pointer;transition:all .2s;}
+.lgout:hover{border-color:var(--amber);color:var(--amber);}
+
+.main{display:flex;flex:1;overflow:hidden;}
+
+/* ====== SIDEBAR ====== */
+.sidebar{width:320px;background:var(--panel);border-right:1px solid var(--border);overflow-y:auto;flex-shrink:0;display:flex;flex-direction:column;}
+.sidebar::-webkit-scrollbar{width:3px;}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border);}
+.strow{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:8px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.sc{background:var(--card);border-radius:7px;padding:7px;text-align:center;border:1px solid var(--border);}
+.sv{font-size:16px;font-weight:800;font-family:'Barlow Condensed',sans-serif;}
+.sl{font-size:9px;color:var(--muted);font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:.5px;}
+.stabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0;overflow-x:auto;}
+.stabs::-webkit-scrollbar{display:none;}
+.tab{flex:1;min-width:50px;padding:9px 3px;text-align:center;font-size:9.5px;font-weight:700;letter-spacing:.3px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;transition:all .2s;font-family:'Rajdhani',sans-serif;}
+.tab.on{color:var(--amber);border-bottom-color:var(--amber);}
+.tc{display:none;flex:1;flex-direction:column;padding:10px;}
+.tc.on{display:flex;flex-direction:column;}
+.fl{font-size:10px;color:var(--muted);letter-spacing:1.5px;margin-bottom:4px;display:block;font-family:'Rajdhani',sans-serif;font-weight:700;}
+.fi{width:100%;background:var(--card);border:1px solid var(--border);border-radius:6px;padding:8px 11px;color:var(--text);font-family:'Exo 2',sans-serif;font-size:12px;outline:none;transition:border .2s;margin-bottom:8px;}
+.fi:focus{border-color:var(--amber);}
+.fi::placeholder{color:var(--muted);}
+.lgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;}
+.lt{background:var(--card);border:1px solid var(--border);border-radius:7px;padding:8px;cursor:pointer;text-align:center;transition:all .2s;}
+.lt.sel{border-color:var(--amber);background:rgba(245,158,11,.07);}
+.lt .li{font-size:20px;}
+.lt .ln{font-size:9px;color:var(--muted);font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:.3px;margin-top:2px;}
+.lt.sel .ln{color:var(--amber);}
+.gbtn{width:100%;background:linear-gradient(135deg,var(--amber),#d97706);color:#000;border:none;padding:11px;border-radius:7px;font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:15px;letter-spacing:1px;cursor:pointer;transition:all .2s;}
+.gbtn:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(245,158,11,.3);}
+.tgrow{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid rgba(26,48,80,.5);}
+.tgl{font-size:12px;display:flex;align-items:center;gap:7px;}
+.tog{position:relative;width:40px;height:22px;flex-shrink:0;}
+.tog input{opacity:0;width:0;height:0;}
+.tslider{position:absolute;inset:0;background:var(--card);border:1px solid var(--border);border-radius:11px;cursor:pointer;transition:.3s;}
+.tslider::before{content:'';position:absolute;width:16px;height:16px;left:2px;top:2px;background:var(--muted);border-radius:50%;transition:.3s;}
+.tog input:checked+.tslider{background:rgba(245,158,11,.15);border-color:var(--amber);}
+.tog input:checked+.tslider::before{transform:translateX(18px);background:var(--amber);}
+
+/* ====== CARDS ====== */
+.ac{background:var(--card);border-radius:9px;padding:10px;border-left:3px solid var(--red);margin-bottom:7px;animation:sin .3s ease;}
+.ac.w{border-left-color:var(--amber);}
+.ac.ok{border-left-color:var(--green);}
+.ac.inf{border-left-color:var(--blue);}
+.ac.fd{border-left-color:var(--orange);}
+.ac.rp{border-left-color:var(--purple);}
+@keyframes sin{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:translateX(0)}}
+.ah{display:flex;align-items:center;gap:6px;margin-bottom:4px;}
+.at{font-weight:700;font-size:12px;font-family:'Rajdhani',sans-serif;letter-spacing:.3px;}
+.ab{font-size:11px;color:var(--muted);line-height:1.5;}
+.am{font-size:10px;color:var(--muted);margin-top:4px;display:flex;gap:5px;flex-wrap:wrap;align-items:center;}
+.tag{background:rgba(245,158,11,.1);color:var(--amber);padding:2px 6px;border-radius:4px;font-size:9px;font-weight:700;font-family:'Rajdhani',sans-serif;letter-spacing:.5px;}
+.tag.r{background:rgba(239,68,68,.1);color:var(--red);}
+.tag.g{background:rgba(16,185,129,.1);color:var(--green);}
+.tag.b{background:rgba(56,189,248,.1);color:var(--blue);}
+.tag.p{background:rgba(168,85,247,.1);color:var(--purple);}
+.tag.o{background:rgba(249,115,22,.1);color:var(--orange);}
+
+/* FOOD CARD */
+.fcard{background:var(--card);border:1px solid var(--border);border-radius:9px;padding:10px;margin-bottom:7px;cursor:pointer;transition:all .2s;}
+.fcard:hover{border-color:var(--orange);transform:translateX(2px);}
+.fh{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px;}
+.fn{font-weight:700;font-size:12px;font-family:'Rajdhani',sans-serif;}
+.frating{font-size:11px;color:var(--amber);}
+.fi2{font-size:11px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;}
+.fbadge{background:rgba(249,115,22,.12);color:var(--orange);padding:1px 6px;border-radius:4px;font-size:9px;font-weight:700;font-family:'Rajdhani',sans-serif;}
+.fbadge.veg{background:rgba(16,185,129,.12);color:var(--green);}
+.fbadge.nonveg{background:rgba(239,68,68,.1);color:var(--red);}
+.fbadge.both{background:rgba(245,158,11,.1);color:var(--amber);}
+
+/* ROUTE RESULT */
+.rres{background:var(--card);border-radius:9px;padding:11px;margin-bottom:8px;border:1px solid var(--border);}
+.rrtit{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:17px;color:var(--amber);margin-bottom:7px;letter-spacing:1px;}
+.rs{font-size:11px;color:var(--muted);padding:4px 0;border-bottom:1px solid rgba(26,48,80,.5);display:flex;gap:7px;align-items:flex-start;}
+.rs:last-child{border:none;}
+.ri{font-size:13px;flex-shrink:0;}
+
+/* NAV PANEL */
+.nav-panel{background:linear-gradient(135deg,rgba(245,158,11,.15),rgba(56,189,248,.05));border:1px solid var(--amber);border-radius:9px;padding:11px;margin-bottom:8px;}
+.nav-title{font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:800;color:var(--amber);letter-spacing:1px;margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.nav-step{display:flex;align-items:flex-start;gap:8px;padding:5px 0;border-bottom:1px solid rgba(26,48,80,.5);}
+.nav-step:last-child{border:none;}
+.nav-num{width:22px;height:22px;background:var(--amber);color:#000;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;font-family:'Barlow Condensed',sans-serif;flex-shrink:0;}
+.nav-txt{font-size:11px;color:var(--text);line-height:1.5;}
+.nav-dist{font-size:10px;color:var(--muted);margin-top:1px;}
+.nav-current{background:rgba(56,189,248,.1);border-radius:6px;padding:7px;margin-bottom:7px;border-left:3px solid var(--blue);}
+.nav-curr-dir{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:800;color:var(--blue);}
+.nav-curr-dist{font-size:12px;color:var(--muted);}
+.nav-btn{width:100%;background:var(--danger);color:#fff;border:none;padding:9px;border-radius:7px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:13px;cursor:pointer;margin-top:6px;letter-spacing:1px;}
+
+/* PCARD */
+.pcard{background:var(--card);border:1px solid var(--border);border-radius:9px;padding:10px;margin-bottom:7px;cursor:pointer;transition:all .2s;}
+.pcard:hover{border-color:var(--green);}
+.ph{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px;}
+.pn{font-weight:700;font-size:12px;font-family:'Rajdhani',sans-serif;}
+.ps{font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;}
+.ps.a{background:rgba(16,185,129,.18);color:var(--green);}
+.ps.l{background:rgba(245,158,11,.18);color:var(--amber);}
+.ps.f{background:rgba(239,68,68,.18);color:var(--red);}
+.pi{font-size:11px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;}
+
+/* ====== MAP ====== */
+.maparea{flex:1;position:relative;overflow:hidden;}
+#map{width:100%;height:100%;}
+.mctrl{position:absolute;top:10px;right:10px;z-index:1000;display:flex;flex-direction:column;gap:5px;}
+.mb{background:var(--panel);border:1px solid var(--border);color:var(--text);width:38px;height:38px;border-radius:7px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;transition:all .2s;box-shadow:0 2px 8px rgba(0,0,0,.6);}
+.mb:hover,.mb.on{border-color:var(--amber);color:var(--amber);}
+.mb.on{background:rgba(245,158,11,.12);}
+.lbar{position:absolute;top:10px;left:10px;z-index:1000;display:flex;gap:5px;flex-wrap:wrap;max-width:320px;}
+.lb{background:rgba(12,24,40,.9);border:1px solid var(--border);color:var(--muted);padding:5px 9px;border-radius:16px;font-size:10px;font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:.5px;cursor:pointer;transition:all .2s;}
+.lb.on{background:rgba(245,158,11,.14);border-color:var(--amber);color:var(--amber);}
+.sos-fab{position:absolute;bottom:45px;right:10px;z-index:1000;background:linear-gradient(135deg,#dc2626,#991b1b);color:#fff;border:none;padding:12px 16px;border-radius:11px;font-family:'Barlow Condensed',sans-serif;font-weight:900;font-size:20px;letter-spacing:2px;cursor:pointer;box-shadow:0 0 0 3px rgba(220,38,38,.25),0 6px 24px rgba(220,38,38,.5);animation:sosPulse 2s ease-in-out infinite;display:flex;align-items:center;gap:7px;}
+@keyframes sosPulse{0%,100%{box-shadow:0 0 0 3px rgba(220,38,38,.25),0 6px 24px rgba(220,38,38,.5)}50%{box-shadow:0 0 0 9px rgba(220,38,38,.08),0 6px 30px rgba(220,38,38,.7)}}
+.sos-fab:hover{transform:scale(1.05);}
+.legend{position:absolute;bottom:45px;left:10px;z-index:1000;background:rgba(11,21,36,.92);border:1px solid var(--border);border-radius:9px;padding:9px 13px;}
+.lgnd-t{font-size:10px;color:var(--muted);font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:1px;margin-bottom:5px;}
+.lgnd-i{display:flex;align-items:center;gap:6px;margin-bottom:3px;font-size:10px;}
+.lgnd-d{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+/* NAV compass */
+.navcompass{position:absolute;top:60px;left:50%;transform:translateX(-50%);z-index:1000;background:var(--panel);border:2px solid var(--amber);border-radius:12px;padding:10px 18px;display:none;text-align:center;min-width:220px;}
+.navcompass.show{display:block;}
+.navcomp-dir{font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:900;color:var(--amber);}
+.navcomp-dist{font-size:12px;color:var(--muted);}
+.navcomp-eta{font-size:12px;color:var(--green);font-weight:600;}
+
+/* ====== STATUS BAR ====== */
+.stbar{background:var(--panel);border-top:1px solid var(--border);padding:4px 14px;display:flex;gap:16px;font-size:11px;color:var(--muted);flex-shrink:0;overflow-x:auto;white-space:nowrap;}
+.si{display:flex;align-items:center;gap:4px;}
+.sd{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.blink{animation:bl 1.5s infinite;}
+@keyframes bl{0%,100%{opacity:1}50%{opacity:.2}}
+
+/* ====== MODALS ====== */
+.mdbg{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:9000;display:none;align-items:center;justify-content:center;}
+.mdbg.open{display:flex;}
+.md{background:var(--panel);border:1px solid var(--border);border-radius:15px;padding:24px;max-width:480px;width:92%;max-height:82vh;overflow-y:auto;animation:popIn .3s ease;}
+.md.sos{border-color:var(--danger);}
+.md.time{border-color:var(--amber);}
+.md h2{font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:900;margin-bottom:3px;letter-spacing:1px;}
+.md.sos h2{color:var(--danger);}
+.md.time h2{color:var(--amber);}
+.mdsub{font-size:12px;color:var(--muted);margin-bottom:16px;}
+.sosopts{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px;}
+.sosopt{background:var(--card);border:1px solid var(--border);border-radius:9px;padding:12px;text-align:center;cursor:pointer;transition:all .2s;}
+.sosopt:hover{border-color:var(--danger);background:rgba(220,38,38,.08);}
+.sosopt .oi{font-size:26px;margin-bottom:5px;}
+.sosopt .ol{font-family:'Rajdhani',sans-serif;font-weight:700;font-size:12px;}
+.sosopt .os{font-size:10px;color:var(--muted);margin-top:2px;}
+.rtable{width:100%;border-collapse:collapse;font-size:11px;}
+.rtable th{padding:6px;text-align:left;background:var(--card);color:var(--muted);font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:.5px;}
+.rtable td{padding:6px;border-bottom:1px solid var(--border);}
+.cbtn{width:100%;background:transparent;color:var(--muted);border:1px solid var(--border);padding:9px;border-radius:7px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:14px;cursor:pointer;transition:all .2s;margin-top:12px;}
+.cbtn:hover{border-color:var(--amber);color:var(--amber);}
+.sosdone{background:rgba(16,185,129,.12);border:1px solid var(--green);border-radius:7px;padding:10px;text-align:center;font-size:12px;color:var(--green);margin-bottom:12px;display:none;}
+
+/* SUGGESTIONS */
+.sugbox{position:absolute;top:100%;left:0;right:70px;background:var(--card);border:1px solid var(--border);border-radius:7px;z-index:200;max-height:190px;overflow-y:auto;display:none;}
+.sugitem{padding:8px 11px;cursor:pointer;font-size:12px;display:flex;align-items:center;gap:7px;transition:background .15s;}
+.sugitem:hover{background:var(--border);}
+
+@media(max-width:700px){
+  .sidebar{width:100%;max-height:44vh;position:absolute;bottom:0;z-index:500;}
+  .uname,.clk{display:none;}
+}
+.leaflet-popup-content-wrapper{background:#111e33!important;border:1px solid #1a3050!important;border-radius:9px!important;box-shadow:0 8px 28px rgba(0,0,0,.7)!important;}
+.leaflet-popup-tip{background:#111e33!important;}
+.leaflet-popup-content{margin:0!important;}
+.leaflet-control-zoom{display:none;}
+</style>
+</head>
+<body>
+
+<!-- ========== LOGIN ========== -->
+<div id="loginPage">
+  <div class="lbg" id="lbg"></div>
+  <div class="lbox">
+    <div style="font-size:64px;text-align:center;filter:drop-shadow(0 0 24px rgba(245,158,11,.5));animation:trk 2.5s ease-in-out infinite;">🚛</div>
+    <style>@keyframes trk{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}</style>
+    <div class="llogo">Lorry<span>Nav</span></div>
+    <div class="lsub">INDIA'S SMART LORRY NAVIGATOR</div>
+    <div class="errb" id="errb"></div>
+    <div class="sucb" id="sucb"></div>
+    <div class="atabs">
+      <div class="atab on" onclick="samode('login')">LOGIN</div>
+      <div class="atab" onclick="samode('reg')">REGISTER</div>
+    </div>
+    <div id="loginF">
+      <div class="fg" id="lfg1">
+        <label>MOBILE / USERNAME</label>
+        <div class="iw"><span class="ico">📱</span><input type="text" id="lph" placeholder="Mobile number or username"></div>
+        <div class="em">Enter valid mobile/username</div>
+      </div>
+      <div class="fg" id="lfg2">
+        <label>PASSWORD</label>
+        <div class="iw"><span class="ico">🔒</span><input type="password" id="lpw" placeholder="Your password"><span class="ptog" onclick="tp('lpw',this)">👁</span></div>
+        <div class="em">Min 6 characters</div>
+      </div>
+      <div class="fg"><label>VEHICLE TYPE</label><select id="lvh"><option value="">Select lorry type</option><option>LCV (Light Commercial Vehicle)</option><option>MCV (Medium Commercial Vehicle)</option><option>HCV (Heavy Commercial Vehicle)</option><option>Trailer / Semi-Truck</option><option>Tanker</option><option>Container Truck</option></select></div>
+      <button class="lbtn" id="lbtnEl" onclick="doLogin()">LOGIN TO LORRYNAV</button>
+      <div class="div">OR</div>
+      <button class="dbtn" onclick="demoLogin()">🚛 DEMO — INSTANT ACCESS</button>
+    </div>
+    <div id="regF" style="display:none">
+      <div class="fg" id="rfg1"><label>FULL NAME</label><div class="iw"><span class="ico">👤</span><input type="text" id="rnm" placeholder="Your full name"></div><div class="em">Name required</div></div>
+      <div class="fg" id="rfg2"><label>MOBILE NUMBER</label><div class="iw"><span class="ico">📱</span><input type="tel" id="rph" placeholder="10-digit mobile"></div><div class="em">Enter valid 10-digit number</div></div>
+      <div class="fg" id="rfg3"><label>PASSWORD</label><div class="iw"><span class="ico">🔒</span><input type="password" id="rpw" placeholder="Min 6 characters"><span class="ptog" onclick="tp('rpw',this)">👁</span></div><div class="em">Min 6 characters</div></div>
+      <div class="fg" id="rfg4"><label>VEHICLE TYPE</label><select id="rvh"><option value="">Select lorry type</option><option>LCV</option><option>MCV</option><option>HCV</option><option>Trailer</option><option>Tanker</option><option>Container</option></select><div class="em">Please select vehicle</div></div>
+      <button class="lbtn" id="rbtnEl" onclick="doReg()">CREATE ACCOUNT</button>
+    </div>
+    <div class="tmsg" id="tmsg">Don't have an account? <a onclick="samode('reg')">Register Now</a></div>
+  </div>
+</div>
+
+<!-- ========== MAIN APP ========== -->
+<div id="mainApp">
+  <header>
+    <div class="hlogo">🚛 Lorry<span>Nav</span></div>
+    <div class="srch">
+      <input type="text" id="sinput" placeholder="Search city, highway, food, service..." autocomplete="off">
+      <button class="hb" onclick="doSearch()">GO</button>
+      <div class="sugbox" id="sugbox"></div>
+    </div>
+    <button class="hb ol" onclick="openTime()" style="flex-shrink:0;font-size:12px;">⏱ TIMINGS</button>
+    <div class="uinfo">
+      <div class="uav" id="uav">D</div>
+      <div class="uname" id="uname">Driver</div>
+      <div class="clk" id="clk">--:--</div>
+      <button class="lgout" onclick="doLogout()">EXIT</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <div class="sidebar">
+      <div class="strow">
+        <div class="sc"><div class="sv" style="color:var(--orange)">54</div><div class="sl">FOOD SPOTS</div></div>
+        <div class="sc"><div class="sv" style="color:var(--red)">12</div><div class="sl">ALERTS</div></div>
+        <div class="sc"><div class="sv" style="color:var(--green)">238</div><div class="sl">PARKING</div></div>
+      </div>
+      <div class="stabs">
+        <div class="tab on" onclick="stab('route')">🗺 ROUTE</div>
+        <div class="tab" onclick="stab('nav')">🧭 NAV</div>
+        <div class="tab" onclick="stab('food')">🍽 FOOD</div>
+        <div class="tab" onclick="stab('layers')">🗂 LAYERS</div>
+        <div class="tab" onclick="stab('alerts')">⚠ ALERTS</div>
+        <div class="tab" onclick="stab('service')">🔧 SERVICE</div>
+        <div class="tab" onclick="stab('park')">🅿 PARK</div>
+      </div>
+
+      <!-- ROUTE TAB -->
+      <div class="tc on" id="st-route">
+        <label class="fl">FROM LOCATION</label>
+        <input class="fi" type="text" id="fromIn" placeholder="e.g. Delhi, Mumbai..." list="clist">
+        <label class="fl">TO DESTINATION</label>
+        <input class="fi" type="text" id="toIn" placeholder="e.g. Chennai, Pune..." list="clist">
+        <label class="fl">DEPARTURE TIME</label>
+        <input class="fi" type="time" id="depTime" value="06:00">
+        <label class="fl">CARGO TYPE</label>
+        <select class="fi" id="cargoType">
+          <option>General Goods</option><option>Hazardous Materials</option><option>Oversized Load</option>
+          <option>Refrigerated</option><option>Livestock</option><option>Liquid Tanker</option>
+          <option>Container</option><option>Construction Material</option>
+        </select>
+        <label class="fl">LORRY TYPE</label>
+        <div class="lgrid">
+          <div class="lt sel" onclick="selL(this)"><div class="li">🚐</div><div class="ln">LCV &lt;7.5T</div></div>
+          <div class="lt" onclick="selL(this)"><div class="li">🚛</div><div class="ln">MCV 7.5-12T</div></div>
+          <div class="lt" onclick="selL(this)"><div class="li">🚚</div><div class="ln">HCV 12-20T</div></div>
+          <div class="lt" onclick="selL(this)"><div class="li">🚜</div><div class="ln">TRAILER &gt;20T</div></div>
+        </div>
+        <button class="gbtn" onclick="planRoute()">PLAN ROUTE + NAVIGATE 🧭</button>
+        <div id="rresult" style="margin-top:8px;"></div>
+      </div>
+
+      <!-- NAV TAB -->
+      <div class="tc" id="st-nav">
+        <div id="navContent">
+          <div style="text-align:center;padding:20px;color:var(--muted);">
+            <div style="font-size:40px;margin-bottom:10px;">🧭</div>
+            <div style="font-size:13px;">Plan a route first to start navigation</div>
+            <div style="font-size:11px;margin-top:6px;">Go to 🗺 ROUTE tab and click <b style="color:var(--amber)">PLAN ROUTE</b></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FOOD TAB -->
+      <div class="tc" id="st-food">
+        <div style="margin-bottom:8px;display:flex;gap:6px;flex-wrap:wrap;">
+          <span class="tag" style="cursor:pointer;padding:4px 8px;" onclick="filterFood('all')">ALL</span>
+          <span class="tag o" style="cursor:pointer;padding:4px 8px;" onclick="filterFood('dhaba')">🍽 DHABA</span>
+          <span class="tag g" style="cursor:pointer;padding:4px 8px;" onclick="filterFood('veg')">🥗 VEG</span>
+          <span class="tag r" style="cursor:pointer;padding:4px 8px;" onclick="filterFood('nonveg')">🍗 NON-VEG</span>
+          <span class="tag b" style="cursor:pointer;padding:4px 8px;" onclick="filterFood('chai')">☕ CHAI</span>
+        </div>
+        <input class="fi" id="foodSearch" type="text" placeholder="Search food, city, highway..." oninput="renderFood(this.value)">
+        <div id="foodList"></div>
+      </div>
+
+      <!-- LAYERS TAB -->
+      <div class="tc" id="st-layers">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:10px;">Toggle map layers on/off</div>
+        <div class="tgrow"><div class="tgl">🚦 Traffic Congestion</div><label class="tog"><input type="checkbox" id="tgl-traffic" onchange="toggleL('traffic',this.checked)"><span class="tslider"></span></label></div>
+        <div class="tgrow"><div class="tgl">⛔ Restriction Zones</div><label class="tog"><input type="checkbox" id="tgl-restrict" checked onchange="toggleL('restrict',this.checked)"><span class="tslider"></span></label></div>
+        <div class="tgrow"><div class="tgl">🅿 Lorry Parking</div><label class="tog"><input type="checkbox" id="tgl-parking" checked onchange="toggleL('parking',this.checked)"><span class="tslider"></span></label></div>
+        <div class="tgrow"><div class="tgl">🍽 Food / Dhabas</div><label class="tog"><input type="checkbox" id="tgl-food" checked onchange="toggleL('food',this.checked)"><span class="tslider"></span></label></div>
+        <div class="tgrow"><div class="tgl">🔧 Service Centers</div><label class="tog"><input type="checkbox" id="tgl-service" onchange="toggleL('service',this.checked)"><span class="tslider"></span></label></div>
+        <div class="tgrow"><div class="tgl">☠ Dangerous Routes</div><label class="tog"><input type="checkbox" id="tgl-danger" onchange="toggleL('danger',this.checked)"><span class="tslider"></span></label></div>
+        <div class="tgrow"><div class="tgl">⚖ Weigh Bridges</div><label class="tog"><input type="checkbox" id="tgl-weigh" onchange="toggleL('weigh',this.checked)"><span class="tslider"></span></label></div>
+        <div class="tgrow"><div class="tgl">⛽ Fuel Stations</div><label class="tog"><input type="checkbox" id="tgl-fuel" onchange="toggleL('fuel',this.checked)"><span class="tslider"></span></label></div>
+        <div class="tgrow"><div class="tgl">💰 Toll Plazas</div><label class="tog"><input type="checkbox" id="tgl-toll" onchange="toggleL('toll',this.checked)"><span class="tslider"></span></label></div>
+        <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
+          <div class="fl">MAP VIEW</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:5px;">
+            <button class="gbtn" id="btnStreet" onclick="setView('street')" style="font-size:12px;padding:7px;">🗺 Street</button>
+            <button class="gbtn" id="btnSat" onclick="setView('sat')" style="font-size:12px;padding:7px;background:var(--card);color:var(--amber);border:1px solid var(--amber);">🛰 Satellite</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ALERTS TAB -->
+      <div class="tc" id="st-alerts"><div id="alertList"></div></div>
+
+      <!-- SERVICE TAB -->
+      <div class="tc" id="st-service">
+        <input class="fi" id="svcSearch" type="text" placeholder="Search service center, city..." oninput="renderService(this.value)">
+        <div id="serviceList"></div>
+      </div>
+
+      <!-- PARKING TAB -->
+      <div class="tc" id="st-park">
+        <input class="fi" id="pkSearch" type="text" placeholder="Search parking, city..." oninput="renderParking(this.value)">
+        <div id="parkList"></div>
+      </div>
+    </div>
+
+    <!-- MAP -->
+    <div class="maparea">
+      <div id="map"></div>
+
+      <!-- Layer quick toggles -->
+      <div class="lbar">
+        <div class="lb on" id="lb-parking" onclick="qToggle('parking')">🅿 Parking</div>
+        <div class="lb on" id="lb-restrict" onclick="qToggle('restrict')">⛔ Restricted</div>
+        <div class="lb on" id="lb-food" onclick="qToggle('food')">🍽 Food</div>
+        <div class="lb" id="lb-traffic" onclick="qToggle('traffic')">🚦 Traffic</div>
+        <div class="lb" id="lb-service" onclick="qToggle('service')">🔧 Service</div>
+        <div class="lb" id="lb-danger" onclick="qToggle('danger')">☠ Danger</div>
+        <div class="lb" id="lb-fuel" onclick="qToggle('fuel')">⛽ Fuel</div>
+      </div>
+
+      <!-- NAV compass overlay -->
+      <div class="navcompass" id="navCompass">
+        <div class="navcomp-dir" id="ncDir">Head North on NH44</div>
+        <div class="navcomp-dist" id="ncDist">Turn right in 12 km</div>
+        <div class="navcomp-eta" id="ncEta">ETA: 4h 30min</div>
+      </div>
+
+      <!-- Map controls -->
+      <div class="mctrl">
+        <div class="mb" onclick="map.zoomIn()">+</div>
+        <div class="mb" onclick="map.zoomOut()">−</div>
+        <div class="mb" onclick="locateMe()">📍</div>
+        <div class="mb" id="satBtn" onclick="toggleView()">🛰</div>
+        <div class="mb" id="navToggle" onclick="toggleNavMode()" title="Navigation Mode">🧭</div>
+      </div>
+
+      <!-- SOS -->
+      <button class="sos-fab" onclick="openSOS()">🆘 SOS</button>
+
+      <!-- Legend -->
+      <div class="legend">
+        <div class="lgnd-t">LEGEND</div>
+        <div class="lgnd-i"><div class="lgnd-d" style="background:#ef4444"></div>Restricted Zone</div>
+        <div class="lgnd-i"><div class="lgnd-d" style="background:#f59e0b"></div>Congested</div>
+        <div class="lgnd-i"><div class="lgnd-d" style="background:#10b981"></div>Parking</div>
+        <div class="lgnd-i"><div class="lgnd-d" style="background:#f97316"></div>Food/Dhaba</div>
+        <div class="lgnd-i"><div class="lgnd-d" style="background:#a855f7"></div>Service Center</div>
+        <div class="lgnd-i"><div class="lgnd-d" style="background:#dc2626;border:2px dashed #f87171"></div>Dangerous</div>
+        <div class="lgnd-i"><div class="lgnd-d" style="background:#38bdf8"></div>Your Route</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stbar">
+    <div class="si"><div class="sd blink" style="background:var(--green)"></div>Live</div>
+    <div class="si"><div class="sd" style="background:var(--red)"></div>NH48 Mumbai 08:00–22:00 Ban</div>
+    <div class="si"><div class="sd" style="background:var(--amber)"></div>Delhi Congested</div>
+    <div class="si"><div class="sd" style="background:var(--orange)"></div>54 Food Spots Active</div>
+    <div class="si"><div class="sd" style="background:var(--green)"></div>238 Parking Free</div>
+    <div class="si" id="clkst">🕐 Loading...</div>
+  </div>
+</div>
+
+<!-- SOS MODAL -->
+<div class="mdbg" id="sosModal">
+  <div class="md sos">
+    <h2>🆘 EMERGENCY SOS</h2>
+    <div class="mdsub">Select emergency — help dispatched immediately</div>
+    <div class="sosdone" id="sosdone">✅ SOS Sent! Help is on the way. Stay at your location.</div>
+    <div class="sosopts">
+      <div class="sosopt" onclick="sendSOS('Accident')"><div class="oi">🚨</div><div class="ol">ACCIDENT</div><div class="os">Emergency services</div></div>
+      <div class="sosopt" onclick="sendSOS('Breakdown')"><div class="oi">🔧</div><div class="ol">BREAKDOWN</div><div class="os">Roadside assist</div></div>
+      <div class="sosopt" onclick="sendSOS('Medical')"><div class="oi">🏥</div><div class="ol">MEDICAL</div><div class="os">Ambulance</div></div>
+      <div class="sosopt" onclick="sendSOS('Fire')"><div class="oi">🔥</div><div class="ol">FIRE/HAZMAT</div><div class="os">Fire brigade</div></div>
+      <div class="sosopt" onclick="sendSOS('Police')"><div class="oi">👮</div><div class="ol">POLICE/THEFT</div><div class="os">Police assist</div></div>
+      <div class="sosopt" onclick="sendSOS('Flood')"><div class="oi">🌊</div><div class="ol">FLOOD/ROAD</div><div class="os">Disaster response</div></div>
+    </div>
+    <div style="font-size:11px;color:var(--muted);text-align:center;margin-bottom:10px;">📞 Emergency: 112 | Highway: 1033 | Ambulance: 108 | Fire: 101</div>
+    <button class="cbtn" onclick="closeMd('sosModal')">CLOSE ✕</button>
+  </div>
+</div>
+
+<!-- TIME MODAL -->
+<div class="mdbg" id="timeModal">
+  <div class="md time">
+    <h2>⏱ Time Restrictions</h2>
+    <div class="mdsub">Heavy vehicle entry hours for major Indian cities</div>
+    <div style="overflow-x:auto;"><table class="rtable"><thead><tr><th>City/Area</th><th>Restriction</th><th>Type</th><th style="color:var(--green)">Allowed</th></tr></thead><tbody id="ttable"></tbody></table></div>
+    <button class="cbtn" onclick="closeMd('timeModal')">CLOSE ✕</button>
+  </div>
+</div>
+
+<datalist id="clist">
+  <option value="Mumbai"><option value="Delhi"><option value="Chennai"><option value="Kolkata">
+  <option value="Bengaluru"><option value="Hyderabad"><option value="Pune"><option value="Ahmedabad">
+  <option value="Surat"><option value="Jaipur"><option value="Lucknow"><option value="Nagpur">
+  <option value="Indore"><option value="Chandigarh"><option value="Kochi"><option value="Vizag">
+  <option value="Nashik"><option value="Guwahati"><option value="Bhopal"><option value="Coimbatore">
+</datalist>
+
+<script>
+// ===========================================================
+// DATA
+// ===========================================================
+const CITIES = {
+  Mumbai:[19.076,72.877], Delhi:[28.6139,77.2090], Chennai:[13.0827,80.2707],
+  Kolkata:[22.5726,88.3639], Bengaluru:[12.9716,77.5946], Hyderabad:[17.3850,78.4867],
+  Pune:[18.5204,73.8567], Ahmedabad:[23.0225,72.5714], Surat:[21.1702,72.8311],
+  Jaipur:[26.9124,75.7873], Lucknow:[26.8467,80.9462], Nagpur:[21.1458,79.0882],
+  Indore:[22.7196,75.8577], Bhopal:[23.2599,77.4126], Chandigarh:[30.7333,76.7794],
+  Kochi:[9.9312,76.2673], Coimbatore:[11.0168,76.9558], Vizag:[17.6868,83.2185],
+  Nashik:[19.9975,73.7898], Guwahati:[26.1445,91.7362],
+};
+
+// 54 FOOD SPOTS across India
+const FOOD_DATA = [
+  // NH44 Corridor
+  {n:'Punjabi Dhaba — NH44 Nagpur',city:'Nagpur',hw:'NH44',type:'dhaba',diet:'both',desc:'Dal makhani, butter naan, full meals, AC rest',price:'₹80-150',open:'24/7',lat:21.18,lng:79.10,rating:4.5},
+  {n:'Highway King Dhaba',city:'Delhi',hw:'NH44',type:'dhaba',diet:'both',desc:'Paratha, lassi, tandoori roti, truck parking',price:'₹60-120',open:'24/7',lat:28.75,lng:77.15,rating:4.8},
+  {n:'Sardarji da Dhaba',city:'Ambala',hw:'NH44',type:'dhaba',diet:'both',desc:'Famous makke di roti, sarson saag, lassi',price:'₹70-130',open:'6AM-11PM',lat:30.37,lng:76.78,rating:4.7},
+  {n:'Amar Dhaba — Kurukshetra',city:'Kurukshetra',hw:'NH44',type:'dhaba',diet:'veg',desc:'Kadhi chawal, paneer, dal fry, fresh roti',price:'₹50-100',open:'5AM-10PM',lat:29.97,lng:76.82,rating:4.3},
+  {n:'Bhopal Highway Canteen',city:'Bhopal',hw:'NH44',type:'canteen',diet:'both',desc:'Poha, bhopal biryani, chicken curry',price:'₹40-90',open:'7AM-9PM',lat:23.27,lng:77.40,rating:4.0},
+  {n:'Nagpur Orange City Dhaba',city:'Nagpur',hw:'NH44',type:'dhaba',diet:'both',desc:'Vada pav, misal, chicken thali',price:'₹50-110',open:'24/7',lat:21.14,lng:79.05,rating:4.2},
+  {n:'Hyderabad Biryani Point',city:'Hyderabad',hw:'NH44',type:'restaurant',diet:'nonveg',desc:'Dum biryani, haleem, mirchi bajji, chai',price:'₹90-180',open:'10AM-11PM',lat:17.39,lng:78.46,rating:4.6},
+  {n:'Kanyakumari Highway Stop',city:'Kanyakumari',hw:'NH44',type:'canteen',diet:'veg',desc:'Idli, sambar, coconut chutney, filter coffee',price:'₹30-70',open:'5AM-9PM',lat:8.09,lng:77.55,rating:4.1},
+
+  // NH48 Mumbai-Delhi
+  {n:'Rajasthani Thali Palace',city:'Jaipur',hw:'NH48',type:'dhaba',diet:'veg',desc:'Dal baati churma, kadhi, rajasthani thali ₹120',price:'₹80-150',open:'7AM-10PM',lat:26.95,lng:75.82,rating:4.8},
+  {n:'Mumbai Street King',city:'Mumbai',hw:'NH48',type:'canteen',diet:'both',desc:'Vada pav, bhaji, pav bhaji, cutting chai',price:'₹20-60',open:'24/7',lat:19.18,lng:72.96,rating:4.4},
+  {n:'Gujarati Thali House',city:'Vadodara',hw:'NH48',type:'restaurant',diet:'veg',desc:'Full gujarati thali, farsan, kadhi, chaas',price:'₹80-130',open:'9AM-9PM',lat:22.31,lng:73.18,rating:4.6},
+  {n:'Surat Locha & Fafda',city:'Surat',hw:'NH48',type:'snacks',diet:'veg',desc:'Fafda, jalebi, locha, khaman, chai',price:'₹30-70',open:'6AM-8PM',lat:21.17,lng:72.83,rating:4.5},
+  {n:'Kothi Dhaba — Gurgaon',city:'Gurgaon',hw:'NH48',type:'dhaba',diet:'both',desc:'Kadhai chicken, dal tadka, butter roti',price:'₹100-200',open:'24/7',lat:28.50,lng:77.06,rating:4.3},
+
+  // NH16 Kolkata-Chennai
+  {n:'Bengali Mishti Hub',city:'Kolkata',hw:'NH16',type:'sweets',diet:'veg',desc:'Rasgulla, mishti doi, sandesh, tea',price:'₹40-100',open:'8AM-9PM',lat:22.57,lng:88.35,rating:4.7},
+  {n:'Odisha Dhaba — Bhubaneswar',city:'Bhubaneswar',hw:'NH16',type:'dhaba',diet:'both',desc:'Dalma, fish curry, pakhala bhata',price:'₹60-120',open:'7AM-10PM',lat:20.30,lng:85.82,rating:4.2},
+  {n:'Andhra Spice Dhaba',city:'Vijayawada',hw:'NH16',type:'dhaba',diet:'both',desc:'Andhra chicken curry, rice, pappu, gongura',price:'₹70-150',open:'7AM-11PM',lat:16.51,lng:80.62,rating:4.5},
+  {n:'Tamil Nadu Mess',city:'Chennai',hw:'NH16',type:'mess',diet:'veg',desc:'Full meals ₹60, sambar, rasam, kootu',price:'₹50-90',open:'7AM-9PM',lat:13.04,lng:80.27,rating:4.3},
+
+  // NH8 Rajasthan-Gujarat
+  {n:'Jodhpur Mirchi Dhaba',city:'Jodhpur',hw:'NH8',type:'dhaba',diet:'veg',desc:'Makhaniya lassi, mirchi vada, ker sangri',price:'₹50-120',open:'6AM-10PM',lat:26.29,lng:73.02,rating:4.6},
+  {n:'Bikaner Bikaneri Bhujiawala',city:'Bikaner',hw:'NH8',type:'snacks',diet:'veg',desc:'Famous bikaneri bhujia, rasgulla, kachori',price:'₹30-80',open:'8AM-8PM',lat:28.02,lng:73.31,rating:4.7},
+  {n:'Ahmedabad Dhokla Corner',city:'Ahmedabad',hw:'NH8',type:'snacks',diet:'veg',desc:'Dhokla, thepla, undhiyu, buttermilk',price:'₹30-70',open:'7AM-9PM',lat:23.02,lng:72.57,rating:4.5},
+
+  // NH19 Delhi-Kolkata
+  {n:'Kanpur Thaggu Ke Ladoo',city:'Kanpur',hw:'NH19',type:'sweets',diet:'veg',desc:'Famous ladoo, peda, kachori sabzi, chai',price:'₹40-100',open:'8AM-9PM',lat:26.46,lng:80.33,rating:4.8},
+  {n:'Allahabad Tehri Dhaba',city:'Prayagraj',hw:'NH19',type:'dhaba',diet:'veg',desc:'Tehri, kachori, aloo ki sabzi, jalebi',price:'₹40-90',open:'6AM-9PM',lat:25.44,lng:81.84,rating:4.2},
+  {n:'Varanasi Baati Chokha',city:'Varanasi',hw:'NH19',type:'dhaba',diet:'veg',desc:'Litti chokha, sattu sharbat, chana',price:'₹50-90',open:'7AM-10PM',lat:25.32,lng:83.00,rating:4.6},
+  {n:'Bihar Highway Makhana',city:'Patna',hw:'NH19',type:'dhaba',diet:'both',desc:'Litti chokha, sattu paratha, fish curry',price:'₹50-100',open:'6AM-10PM',lat:25.61,lng:85.14,rating:4.1},
+
+  // South India Routes
+  {n:'Kerala Parotta Centre',city:'Kochi',hw:'NH66',type:'mess',diet:'both',desc:'Parotta+beef, appam+stew, puttu+kadala',price:'₹60-130',open:'7AM-11PM',lat:9.93,lng:76.27,rating:4.7},
+  {n:'Coimbatore Saravana Mess',city:'Coimbatore',hw:'NH544',type:'mess',diet:'veg',desc:'Idli, dosai, sambar, chettinad meals',price:'₹50-100',open:'6AM-10PM',lat:11.02,lng:76.96,rating:4.5},
+  {n:'Madurai Kari Dosa',city:'Madurai',hw:'NH85',type:'mess',diet:'both',desc:'Kari dosa, mutton curry, filter coffee',price:'₹60-140',open:'6AM-10PM',lat:9.92,lng:78.12,rating:4.8},
+  {n:'Trichy Rice Plate',city:'Trichy',hw:'NH45',type:'mess',diet:'veg',desc:'Rice, sambar, 5 curries, papad, full meal',price:'₹50-80',open:'7AM-3PM',lat:10.79,lng:78.70,rating:4.3},
+  {n:'Vizag Fish Fry Dhaba',city:'Vizag',hw:'NH16',type:'dhaba',diet:'nonveg',desc:'Fresh sea fish fry, prawn curry, rice',price:'₹100-220',open:'11AM-10PM',lat:17.68,lng:83.22,rating:4.6},
+
+  // NH58 Haridwar-Badrinath
+  {n:'Haridwar Prasad Bhoj',city:'Haridwar',hw:'NH58',type:'dhaba',diet:'veg',desc:'Pure veg, puri sabzi, kheer, satvik food',price:'₹50-90',open:'5AM-9PM',lat:29.95,lng:78.16,rating:4.4},
+  {n:'Rishikesh Mountain Chai',city:'Rishikesh',hw:'NH58',type:'chai',diet:'veg',desc:'Masala chai, maggi, toast, quick stop',price:'₹20-50',open:'6AM-8PM',lat:30.09,lng:78.29,rating:4.5},
+
+  // Chai Stops
+  {n:'Truck Wala Chai — NH44',city:'Nagpur',hw:'NH44',type:'chai',diet:'veg',desc:'Famous truck driver chai, biscuits, snacks',price:'₹10-30',open:'24/7',lat:21.20,lng:79.08,rating:4.9},
+  {n:'NH48 Kadak Chai',city:'Pune',hw:'NH48',type:'chai',diet:'veg',desc:'Strong cutting chai, vada, samosa',price:'₹15-40',open:'24/7',lat:18.60,lng:73.90,rating:4.7},
+  {n:'Bengal Roadside Tea',city:'Kolkata',hw:'NH19',type:'chai',diet:'veg',desc:'Cha, muri, telebhaja, morning snacks',price:'₹10-30',open:'5AM-10PM',lat:22.55,lng:88.38,rating:4.6},
+
+  // More Dhabas across highways
+  {n:'Ludhiana Makke Wala',city:'Ludhiana',hw:'NH44',type:'dhaba',diet:'veg',desc:'Sarson saag, makke di roti, white butter, lassi',price:'₹80-140',open:'7AM-10PM',lat:30.90,lng:75.86,rating:4.8},
+  {n:'Ambala Halwai',city:'Ambala',hw:'NH44',type:'sweets',diet:'veg',desc:'Jalebi, halwa, kachori, chai, fresh daily',price:'₹30-80',open:'6AM-8PM',lat:30.38,lng:76.77,rating:4.5},
+  {n:'Agra Petha Corner',city:'Agra',hw:'NH19',type:'sweets',diet:'veg',desc:'Famous Agra petha, bedai, breakfast',price:'₹30-80',open:'7AM-9PM',lat:27.18,lng:78.01,rating:4.6},
+  {n:'Mathura Peda Shop',city:'Mathura',hw:'NH19',type:'sweets',diet:'veg',desc:'Mathura ke pede, lassi, kachori',price:'₹40-100',open:'7AM-8PM',lat:27.49,lng:77.67,rating:4.7},
+  {n:'Indore Poha Jalebi',city:'Indore',hw:'NH47',type:'snacks',diet:'veg',desc:'Famous Indore poha, jalebi, sev',price:'₹30-60',open:'6AM-11AM',lat:22.72,lng:75.86,rating:4.9},
+  {n:'Ratlam Sev Dhaba',city:'Ratlam',hw:'NH47',type:'snacks',diet:'veg',desc:'Ratlam sev, namkeen, chai',price:'₹20-50',open:'8AM-8PM',lat:23.33,lng:75.04,rating:4.5},
+  {n:'Nashik Misal Pav',city:'Nashik',hw:'NH3',type:'mess',diet:'veg',desc:'Nashik style misal, batata vada, chai',price:'₹40-80',open:'7AM-11AM',lat:20.00,lng:73.79,rating:4.7},
+  {n:'Aurangabad Highway Dhaba',city:'Aurangabad',hw:'NH52',type:'dhaba',diet:'both',desc:'Naan, mutton rogan josh, dal, rice',price:'₹80-160',open:'8AM-11PM',lat:19.88,lng:75.34,rating:4.3},
+  {n:'Kolhapur Tambda Rassa',city:'Kolhapur',hw:'NH48',type:'dhaba',diet:'nonveg',desc:'Spicy Kolhapuri mutton, tambda rassa, bhakri',price:'₹100-200',open:'11AM-10PM',lat:16.70,lng:74.24,rating:4.8},
+  {n:'Mysore Masala Dosa',city:'Mysore',hw:'NH275',type:'mess',diet:'veg',desc:'Set dosa, mysore masala dosa, filter coffee',price:'₹40-90',open:'7AM-10PM',lat:12.30,lng:76.65,rating:4.6},
+  {n:'Hassan Idli Center',city:'Hassan',hw:'NH75',type:'mess',diet:'veg',desc:'Soft idli, vada, coconut chutney, coffee',price:'₹30-70',open:'6AM-9PM',lat:13.00,lng:76.10,rating:4.4},
+  {n:'Guwahati Assamese Thali',city:'Guwahati',hw:'NH27',type:'mess',diet:'both',desc:'Assamese fish curry, rice, dal, greens',price:'₹80-150',open:'10AM-9PM',lat:26.14,lng:91.74,rating:4.5},
+  {n:'Silchar Highway Dhaba',city:'Silchar',hw:'NH6',type:'dhaba',diet:'both',desc:'Bhat, machher jhol, aloo bharta',price:'₹60-100',open:'8AM-9PM',lat:24.83,lng:92.80,rating:4.1},
+  {n:'Ranchi Truck Stop Canteen',city:'Ranchi',hw:'NH23',type:'canteen',diet:'both',desc:'Jharkhand thali, arsa roti, dulna',price:'₹50-100',open:'7AM-9PM',lat:23.35,lng:85.33,rating:4.2},
+  {n:'Raipur Chhattisgarhi Thali',city:'Raipur',hw:'NH53',type:'mess',diet:'veg',desc:'Bafauri, fara, chila, rice, sabzi',price:'₹50-100',open:'9AM-9PM',lat:21.25,lng:81.63,rating:4.3},
+  {n:'Bilaspur Highway Samosa',city:'Bilaspur',hw:'NH130',type:'snacks',diet:'veg',desc:'Spicy samosa, kachori, chai, jalebi',price:'₹20-50',open:'7AM-9PM',lat:22.08,lng:82.14,rating:4.4},
+  {n:'Amritsar Langar Stop',city:'Amritsar',hw:'NH354',type:'dhaba',diet:'veg',desc:'Dal, roti, sabzi, lassi, 100% pure veg',price:'₹50-90',open:'6AM-11PM',lat:31.63,lng:74.87,rating:4.9},
+  {n:'Chandigarh Punjabi Tadka',city:'Chandigarh',hw:'NH5',type:'dhaba',diet:'both',desc:'Chicken curry, lassi, butter chicken, roti',price:'₹100-200',open:'11AM-11PM',lat:30.73,lng:76.79,rating:4.6},
+  {n:'Jalandhar Highway Dhaba',city:'Jalandhar',hw:'NH44',type:'dhaba',diet:'both',desc:'Palak paneer, dal fry, roti, lassi',price:'₹80-140',open:'7AM-11PM',lat:31.33,lng:75.58,rating:4.4},
+];
+
+const SERVICE_DATA = [
+  {t:'repair',i:'🔧',n:'NH44 Truck Workshop',city:'Nagpur',desc:'All vehicle repairs, 24/7, tyre, welding',dist:'1.0km',lat:21.16,lng:79.12,r:'⭐⭐⭐⭐'},
+  {t:'repair',i:'🔧',n:'Mahindra ASC — NH8 Mumbai',city:'Mumbai',desc:'Authorized, tyre, engine, AC, genuine parts',dist:'3.2km',lat:19.20,lng:72.95,r:'⭐⭐⭐⭐⭐'},
+  {t:'repair',i:'🔩',n:'Tata Motors — Delhi',city:'Delhi',desc:'Computer diagnostics, genuine spares',dist:'4.5km',lat:28.68,lng:77.22,r:'⭐⭐⭐⭐⭐'},
+  {t:'repair',i:'🔧',n:'Ambika Truck Repair',city:'Chennai',desc:'Engine overhaul, hydraulics, 24hr emergency',dist:'2.0km',lat:13.05,lng:80.25,r:'⭐⭐⭐'},
+  {t:'repair',i:'⚙',n:'Rajesh Tyre House',city:'Pune',desc:'All brands, alignment, balancing',dist:'0.8km',lat:18.55,lng:73.88,r:'⭐⭐⭐⭐'},
+  {t:'repair',i:'🔧',n:'Kolkata Truck Service',city:'Kolkata',desc:'Multi-brand, spare parts store',dist:'3.1km',lat:22.60,lng:88.35,r:'⭐⭐⭐⭐'},
+  {t:'repair',i:'🔧',n:'Hyderabad Lorry Garage',city:'Hyderabad',desc:'AC, engine, 24/7 roadside assistance',dist:'2.5km',lat:17.42,lng:78.49,r:'⭐⭐⭐⭐'},
+];
+
+const PARKING_DATA = [
+  {n:'JNPT Truck Terminal',city:'Mumbai',slots:450,avail:120,f:['Diesel','Workshop','Rest'],dist:'2.1km',lat:18.949,lng:72.944},
+  {n:'IMT Gurgaon Truck Park',city:'Delhi NCR',slots:800,avail:234,f:['24/7','Diesel','ATM'],dist:'4.5km',lat:28.449,lng:77.059},
+  {n:'Koyambedu Terminal',city:'Chennai',slots:350,avail:0,f:['Workshop','Canteen'],dist:'1.2km',lat:13.071,lng:80.194},
+  {n:'Yelahanka Truck Stop',city:'Bengaluru',slots:200,avail:45,f:['Diesel','Canteen'],dist:'8.3km',lat:13.100,lng:77.596},
+  {n:'MIDC Logistics Hub',city:'Pune',slots:600,avail:312,f:['24/7','Diesel','Workshop'],dist:'3.7km',lat:18.628,lng:73.912},
+  {n:'Kandla Port Bay',city:'Ahmedabad',slots:1200,avail:567,f:['24/7','Security'],dist:'12km',lat:23.022,lng:72.490},
+  {n:'Ring Road Truck Stop',city:'Nagpur',slots:150,avail:89,f:['Diesel','Rest'],dist:'0.8km',lat:21.165,lng:79.066},
+  {n:'ORR Rest Area',city:'Hyderabad',slots:400,avail:15,f:['24/7','Diesel'],dist:'5.2km',lat:17.450,lng:78.572},
+  {n:'Dankuni Terminal',city:'Kolkata',slots:900,avail:445,f:['24/7','ATM','Canteen'],dist:'6.8km',lat:22.671,lng:88.272},
+  {n:'NH44 Truck Plaza',city:'Lucknow',slots:280,avail:110,f:['Diesel','Rest'],dist:'1.5km',lat:26.88,lng:80.97},
+];
+
+const DANGEROUS_ROUTES = [
+  {n:'Rohtang Pass (Manali)',path:[[32.3,77.1],[32.5,77.2],[32.7,77.4]],reason:'Landslides, fog, sharp turns, altitude'},
+  {n:'NH-58 Rishikesh-Badrinath',path:[[30.0,78.2],[30.5,79.0],[30.8,79.5]],reason:'Narrow mountain, flash floods, rockfall'},
+  {n:'Ghat Road — Lonavala',path:[[18.75,73.40],[18.70,73.44],[18.65,73.48]],reason:'Sharp ghats, blind turns, dense fog'},
+  {n:'NH-44 Balaghat Stretch',path:[[21.8,80.1],[22.0,80.3],[22.2,80.5]],reason:'Wildlife crossing, no lighting at night'},
+  {n:'Araku Valley — Vizag',path:[[17.9,83.0],[18.1,83.2],[18.3,83.3]],reason:'Steep valley, rain damage, no barriers'},
+  {n:'Munnar Ghat — Kerala',path:[[10.0,77.0],[10.1,77.1],[10.3,77.2]],reason:'Hairpin bends, poor visibility, rain'},
+];
+
+const ALERTS_DATA = [
+  {type:'',icon:'⛔',title:'NH48 Mumbai Entry Banned',body:'Heavy vehicles banned 8AM–10PM. Use JNPT bypass.',loc:'Mumbai',tags:['TIME RESTRICT']},
+  {type:'w',icon:'🚦',title:'Delhi Ring Road Congestion',body:'3hr delay near Ghazipur. Use NH9 alternate.',loc:'Delhi',tags:['CONGESTION','DELAY:3HR']},
+  {type:'',icon:'⛔',title:'Bengaluru ORR Ban',body:'Heavy vehicles banned 7AM–11PM from ORR inner.',loc:'Bengaluru',tags:['TIME RESTRICT']},
+  {type:'w',icon:'☠',title:'DANGEROUS: Lonavala Ghat',body:'Fog + accidents reported today. Extreme caution.',loc:'Pune Expressway',tags:['DANGEROUS','FOG']},
+  {type:'w',icon:'☠',title:'DANGEROUS: NH-58 Landslide',body:'Active landslide risk near Devprayag. Avoid night.',loc:'Uttarakhand',tags:['LANDSLIDE']},
+  {type:'inf',icon:'⚖',title:'Weigh Bridge Active — NH44',body:'km 847. Max GVW 40T. Documents required.',loc:'Nagpur',tags:['WEIGH BRIDGE']},
+  {type:'ok',icon:'✅',title:'NH48 Night Window Open',body:'Pune Expressway lorries 10PM–6AM. Clear now.',loc:'Pune',tags:['NIGHT WINDOW','CLEAR']},
+  {type:'w',icon:'🚧',title:'Road Widening — NH58',body:'Single lane near Roorkee. 45min delay.',loc:'Haridwar',tags:['CONSTRUCTION']},
+  {type:'inf',icon:'⛽',title:'Fuel Gap — NH44 MP',body:'No fuel 180km between Narsinghpur–Damoh.',loc:'MP',tags:['FUEL ALERT']},
+];
+
+const TIME_RESTRICTIONS = [
+  ['Mumbai (BMC limit)','HVs >7.5T BANNED','HCV/Trailer','10PM–6AM only'],
+  ['Delhi NCR (Ring Road)','Commercial vehicles restricted','All lorries','11PM–6AM only'],
+  ['Bengaluru (BBMP)','Goods vehicles >2T restricted','MCV/HCV','11PM–7AM only'],
+  ['Chennai (Corporation)','Lorries BANNED daytime','HCV/Trailer','9PM–6AM only'],
+  ['Hyderabad (GHMC)','Heavy goods restricted','HCV/Trailer','11PM–7AM only'],
+  ['Pune (PMC)','Heavy vehicles restricted','HCV/Trailer','10PM–8AM only'],
+  ['Kolkata (KMC)','Lorries banned central','All lorries','9PM–7AM only'],
+  ['Ahmedabad (AMC)','Restricted peak hours','HCV/Trailer','10PM–6AM only'],
+  ['Jaipur (JMC)','Old city BANNED','All lorries','Bypass required always'],
+  ['Indore (IMC)','4 zone restriction','Lorries >7.5T','9PM–6AM only'],
+];
+
+const SUGGESTIONS = [
+  ...Object.keys(CITIES).map(c=>({i:'🏙',t:c})),
+  {i:'🍽',t:'Food on NH44'},{i:'🍽',t:'Dhaba near Delhi'},{i:'🍽',t:'South Indian food'},
+  {i:'🔧',t:'Service centers Mumbai'},{i:'🅿',t:'Truck parking Chennai'},
+  {i:'☠',t:'Dangerous routes'},{i:'⛔',t:'Time restrictions'},
+];
+
+// ===========================================================
+// AUTH
+// ===========================================================
+let USER = null;
+const USERS = [
+  {ph:'9999999999',pw:'demo123',name:'Demo Driver',veh:'HCV'},
+  {ph:'admin',pw:'admin',name:'Admin',veh:'LCV'},
+];
+
+function samode(m) {
+  const isL=m==='login';
+  document.getElementById('loginF').style.display=isL?'block':'none';
+  document.getElementById('regF').style.display=isL?'none':'block';
+  document.querySelectorAll('.atab').forEach((t,i)=>t.classList.toggle('on',i===(isL?0:1)));
+  document.getElementById('tmsg').innerHTML=isL
+    ?`Don't have an account? <a onclick="samode('reg')">Register Now</a>`
+    :`Already registered? <a onclick="samode('login')">Login</a>`;
+  clrBanners();
+}
+function clrBanners(){document.getElementById('errb').style.display='none';document.getElementById('sucb').style.display='none';}
+function showErr(m){const b=document.getElementById('errb');b.textContent=m;b.style.display='block';setTimeout(()=>b.style.display='none',4000);}
+function showSuc(m){const b=document.getElementById('sucb');b.textContent=m;b.style.display='block';}
+function setE(id,e){document.getElementById(id).classList.toggle('err',e);}
+function tp(id,el){const i=document.getElementById(id);i.type=i.type==='password'?'text':'password';el.textContent=i.type==='password'?'👁':'🙈';}
+
+function doLogin(){
+  clrBanners();
+  const ph=document.getElementById('lph').value.trim();
+  const pw=document.getElementById('lpw').value;
+  setE('lfg1',!ph); setE('lfg2',pw.length<6);
+  if(!ph||pw.length<6){showErr('Please fill all fields correctly.');return;}
+  const btn=document.getElementById('lbtnEl');
+  btn.disabled=true;btn.innerHTML='<span class="spin"></span>Logging in...';
+  setTimeout(()=>{
+    const u=USERS.find(x=>(x.ph===ph||x.name.toLowerCase()===ph.toLowerCase())&&x.pw===pw);
+    if(u){USER={...u};launchApp();}
+    else{showErr('❌ Wrong credentials. Try: 9999999999 / demo123');btn.disabled=false;btn.innerHTML='LOGIN TO LORRYNAV';}
+  },1100);
+}
+
+function doReg(){
+  clrBanners();
+  const nm=document.getElementById('rnm').value.trim();
+  const ph=document.getElementById('rph').value.trim();
+  const pw=document.getElementById('rpw').value;
+  const vh=document.getElementById('rvh').value;
+  let ok=true;
+  setE('rfg1',!nm);setE('rfg2',!/^\d{10}$/.test(ph));setE('rfg3',pw.length<6);setE('rfg4',!vh);
+  if(!nm||!/^\d{10}$/.test(ph)||pw.length<6||!vh){showErr('Fix highlighted fields.');return;}
+  if(USERS.find(x=>x.ph===ph)){showErr('Mobile already registered!');return;}
+  const btn=document.getElementById('rbtnEl');
+  btn.disabled=true;btn.innerHTML='<span class="spin"></span>Creating...';
+  setTimeout(()=>{
+    USERS.push({ph,pw,name:nm,veh:vh});
+    showSuc('✅ Account created! Logging in...');
+    setTimeout(()=>{USER={ph,pw,name:nm,veh:vh};launchApp();},900);
+  },1200);
+}
+
+function demoLogin(){
+  document.getElementById('lph').value='9999999999';
+  document.getElementById('lpw').value='demo123';
+  USER={ph:'9999999999',name:'Demo Driver',veh:'HCV'};
+  const btn=document.getElementById('lbtnEl');btn.disabled=true;btn.innerHTML='<span class="spin"></span>Loading...';
+  setTimeout(launchApp,800);
+}
+
+function doLogout(){
+  USER=null;
+  document.getElementById('mainApp').style.display='none';
+  document.getElementById('loginPage').style.display='flex';
+  document.getElementById('lbtnEl').disabled=false;document.getElementById('lbtnEl').innerHTML='LOGIN TO LORRYNAV';
+}
+
+function launchApp(){
+  document.getElementById('loginPage').style.display='none';
+  const app=document.getElementById('mainApp');app.style.display='flex';
+  document.getElementById('uav').textContent=USER.name[0].toUpperCase();
+  document.getElementById('uname').textContent=USER.name;
+  if(!mapReady)initMap();else map.invalidateSize();
+  fillUI();
+}
+
+// ===========================================================
+// MAP
+// ===========================================================
+let map, mapReady=false, isSat=false;
+let streetTile, satTile;
+let LG={}, LS={traffic:false,restrict:true,parking:true,food:true,service:false,danger:false,weigh:false,fuel:false,toll:false};
+let routeLayers=[], navActive=false, navInterval=null, navStepIdx=0, navSteps=[];
+
+function mkI(em,sz=24){return L.divIcon({html:`<div style="font-size:${sz}px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.85));line-height:1">${em}</div>`,className:'',iconAnchor:[sz/2,sz/2]});}
+function popH(col,tit,body){return `<div style="font-family:'Exo 2',sans-serif;background:#111e33;color:#e2e8f0;padding:10px;border-radius:8px;min-width:200px;max-width:260px"><b style="color:${col};font-size:13px">${tit}</b><div style="font-size:11px;margin-top:6px;color:#94a3b8;line-height:1.5">${body}</div></div>`;}
+
+function initMap(){
+  mapReady=true;
+  map=L.map('map',{zoomControl:false,attributionControl:false}).setView([20.59,78.96],5);
+  streetTile=L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd'});
+  satTile=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19});
+  streetTile.addTo(map);
+
+  ['traffic','restrict','parking','food','service','danger','weigh','fuel','toll'].forEach(k=>LG[k]=L.layerGroup());
+
+  // City markers
+  Object.entries(CITIES).forEach(([c,[la,ln]])=>{
+    L.marker([la,ln],{icon:mkI('🏙',16)}).bindPopup(popH('#f59e0b','🏙 '+c,'Lorry restrictions active<br>Toggle layers for parking/food/service')).addTo(map);
+  });
+
+  // Restriction zones
+  ['Mumbai','Delhi','Bengaluru','Chennai','Hyderabad','Pune','Kolkata','Jaipur','Surat'].forEach(c=>{
+    if(CITIES[c])L.circle(CITIES[c],{radius:13000,color:'#ef4444',fillColor:'#ef4444',weight:2,fillOpacity:.07,dashArray:'6,4'})
+      .bindPopup(popH('#ef4444','⛔ '+c+' Restriction Zone','Heavy lorries restricted daytime.<br>See ⏱ TIMINGS for exact windows.')).addTo(LG.restrict);
+  });
+
+  // Parking
+  PARKING_DATA.forEach(p=>{
+    const col=p.avail===0?'#ef4444':p.avail<50?'#f59e0b':'#10b981';
+    L.circleMarker([p.lat,p.lng],{radius:9,fillColor:col,color:'#fff',weight:2,fillOpacity:.9})
+      .bindPopup(popH('#10b981','🅿 '+p.n,`📍 ${p.city} • ${p.dist}<br><span style="color:${col};font-weight:700">${p.avail===0?'FULL':p.avail+' FREE'} / ${p.slots}</span><br>${p.f.join(' • ')}`))
+      .addTo(LG.parking);
+  });
+
+  // FOOD — 54 spots
+  FOOD_DATA.forEach(f=>{
+    const dietCol=f.diet==='veg'?'#10b981':f.diet==='nonveg'?'#ef4444':'#f59e0b';
+    const dietLabel=f.diet==='veg'?'🥗 VEG':f.diet==='nonveg'?'🍗 NON-VEG':'🍽 VEG+NON-VEG';
+    L.marker([f.lat,f.lng],{icon:mkI(f.type==='chai'?'☕':f.type==='sweets'?'🍬':f.type==='snacks'?'🥨':'🍽',22)})
+      .bindPopup(popH('#f97316','🍽 '+f.n,
+        `📍 ${f.city} • ${f.hw}<br><span style="color:${dietCol}">${dietLabel}</span><br>${f.desc}<br>💰 ${f.price} • 🕐 ${f.open}<br>⭐ ${f.rating}/5`
+      )).addTo(LG.food);
+  });
+
+  // Traffic congestion
+  [{ll:CITIES.Mumbai,n:'Mumbai',d:'4hr'},{ll:CITIES.Delhi,n:'Delhi',d:'3hr'},{ll:CITIES.Bengaluru,n:'Bengaluru',d:'2hr'},{ll:CITIES.Chennai,n:'Chennai',d:'1.5hr'}]
+    .forEach(c=>L.circle(c.ll,{radius:9000,color:'#f59e0b',fillColor:'#f59e0b',weight:1,fillOpacity:.12})
+      .bindPopup(popH('#f59e0b','🚦 '+c.n+' Congestion','Delay: ~'+c.d+'<br>Consider alternate route')).addTo(LG.traffic));
+
+  // Service
+  SERVICE_DATA.forEach(s=>L.marker([s.lat,s.lng],{icon:mkI('🔧',22)}).bindPopup(popH('#a855f7','🔧 '+s.n,s.desc+'<br>'+s.r)).addTo(LG.service));
+
+  // Dangerous routes
+  DANGEROUS_ROUTES.forEach(dr=>{
+    L.polyline(dr.path,{color:'#dc2626',weight:6,dashArray:'7,4',opacity:.95}).bindPopup(popH('#dc2626','☠ DANGEROUS: '+dr.n,'⚠️ '+dr.reason+'<br><b style="color:#ef4444">Proceed with extreme caution!</b>')).addTo(LG.danger);
+    L.marker(dr.path[0],{icon:mkI('☠',22)}).bindPopup(popH('#dc2626','☠ '+dr.n,dr.reason)).addTo(LG.danger);
+  });
+
+  // Weigh bridges
+  [[21.14,79.08],[26.85,80.93],[17.38,78.48],[28.70,77.10],[22.57,88.36],[18.52,73.85]].forEach(w=>
+    L.marker(w,{icon:mkI('⚖',20)}).bindPopup(popH('#f97316','⚖ Weigh Bridge','Max GVW: 40T<br>Documents: RC, Fitness, Permit')).addTo(LG.weigh));
+
+  // Fuel
+  [[21.14,79.08],[25.00,85.00],[22.30,73.18],[30.73,76.77],[17.68,83.21]].forEach(f=>
+    L.marker(f,{icon:mkI('⛽',20)}).bindPopup(popH('#22c55e','⛽ Fuel Station','24/7 Diesel & Petrol')).addTo(LG.fuel));
+
+  // Toll
+  [[19.10,72.86],[28.50,77.05],[13.05,80.15],[22.55,88.40],[18.55,73.90]].forEach(t=>
+    L.marker(t,{icon:mkI('💰',20)}).bindPopup(popH('#a855f7','💰 Toll Plaza','FastTag accepted')).addTo(LG.toll));
+
+  // Apply defaults
+  ['restrict','parking','food'].forEach(k=>{LG[k].addTo(map);});
+}
+
+function toggleL(k,on){
+  LS[k]=on;
+  on?LG[k].addTo(map):map.removeLayer(LG[k]);
+  const lb=document.getElementById('lb-'+k);if(lb)lb.classList.toggle('on',on);
+  const cb=document.getElementById('tgl-'+k);if(cb)cb.checked=on;
+}
+function qToggle(k){toggleL(k,!LS[k]);}
+
+function setView(m){
+  if(m==='sat'&&!isSat){map.removeLayer(streetTile);satTile.addTo(map);isSat=true;}
+  else if(m==='street'&&isSat){map.removeLayer(satTile);streetTile.addTo(map);isSat=false;}
+  document.getElementById('btnStreet').style.cssText=!isSat?'':'background:var(--card);color:var(--amber);border:1px solid var(--amber);';
+  document.getElementById('btnSat').style.cssText=isSat?'':'background:var(--card);color:var(--amber);border:1px solid var(--amber);';
+  document.getElementById('satBtn').textContent=isSat?'🗺':'🛰';
+}
+function toggleView(){setView(isSat?'street':'sat');}
+
+function locateMe(){
+  navigator.geolocation&&navigator.geolocation.getCurrentPosition(p=>{
+    map.setView([p.coords.latitude,p.coords.longitude],13);
+    L.marker([p.coords.latitude,p.coords.longitude],{icon:mkI('📍',30)}).addTo(map).bindPopup(popH('#f59e0b','📍 Your Location','You are here')).openPopup();
+  },()=>alert('Location permission denied.'));
+}
+
+// ===========================================================
+// ROUTE + NAVIGATION
+// ===========================================================
+function planRoute(){
+  const from=document.getElementById('fromIn').value.trim();
+  const to=document.getElementById('toIn').value.trim();
+  if(!from||!to){alert('Please enter From and To locations!');return;}
+  const fc=Object.keys(CITIES).find(c=>from.toLowerCase().includes(c.toLowerCase()));
+  const tc=Object.keys(CITIES).find(c=>to.toLowerCase().includes(c.toLowerCase()));
+  const fC=fc?CITIES[fc]:[20,77]; const tC=tc?CITIES[tc]:[22,80];
+
+  routeLayers.forEach(l=>map.removeLayer(l));routeLayers=[];
+
+  const mid=[(fC[0]+tC[0])/2+(Math.random()-.5)*4,(fC[1]+tC[1])/2+(Math.random()-.5)*4];
+  const rl=L.polyline([fC,mid,tC],{color:'#38bdf8',weight:5,opacity:.92,dashArray:'10,5'}).addTo(map);
+  const sm=L.marker(fC,{icon:mkI('🟢',26)}).addTo(map).bindPopup(popH('#10b981','🟢 Start: '+(fc||from),'Your departure point'));
+  const em=L.marker(tC,{icon:mkI('🔴',26)}).addTo(map).bindPopup(popH('#ef4444','🔴 End: '+(tc||to),'Your destination'));
+  routeLayers=[rl,sm,em];
+  map.fitBounds(rl.getBounds(),{padding:[50,50]});
+
+  const dist=Math.round(Math.sqrt(Math.pow((fC[0]-tC[0])*111,2)+Math.pow((fC[1]-tC[1])*111,2)));
+  const hrs=Math.round(dist/55); const toll=Math.round(dist*1.2);
+  const dep=document.getElementById('depTime').value;
+
+  // Build turn-by-turn steps
+  navSteps=buildNavSteps(fc||from,tc||to,dist,dep);
+
+  document.getElementById('rresult').innerHTML=`
+    <div class="rres">
+      <div class="rrtit">${fc||from} → ${tc||to}</div>
+      <div class="rs"><span class="ri">📍</span>Start: ${fc||from}</div>
+      <div class="rs"><span class="ri">🛣</span>Distance: ~${dist} km</div>
+      <div class="rs"><span class="ri">⏱</span>Est. Time: ~${hrs} hrs ${Math.round((dist%55)/55*60)} min</div>
+      <div class="rs"><span class="ri">🕐</span>Depart: ${dep}</div>
+      <div class="rs"><span class="ri">💰</span>Est. Toll: ₹${toll}</div>
+      <div class="rs"><span class="ri">⚖</span>~${Math.max(1,Math.round(dist/200))} weigh bridges</div>
+      <div class="rs"><span class="ri">🍽</span>${countFoodOnRoute(fC,tC)} food spots on route</div>
+      <div class="rs" style="color:var(--amber)"><span class="ri">⚠</span>Check timings at destination!</div>
+    </div>
+    <button class="gbtn" onclick="startNav()" style="width:100%">▶ START NAVIGATION 🧭</button>`;
+
+  stab('route');
+}
+
+function countFoodOnRoute(fC,tC){
+  const minLat=Math.min(fC[0],tC[0])-1, maxLat=Math.max(fC[0],tC[0])+1;
+  const minLng=Math.min(fC[1],tC[1])-1, maxLng=Math.max(fC[1],tC[1])+1;
+  return FOOD_DATA.filter(f=>f.lat>=minLat&&f.lat<=maxLat&&f.lng>=minLng&&f.lng<=maxLng).length;
+}
+
+function buildNavSteps(from,to,dist,dep){
+  const hwys=['NH44','NH48','NH8','NH19','NH16'];
+  const hw=hwys[Math.floor(Math.random()*hwys.length)];
+  const steps=[
+    {dir:'⬆',txt:`Head North on ${hw}`,dist:12,road:hw},
+    {dir:'➡',txt:`Turn right onto ${hw} service road`,dist:3,road:'Service Road'},
+    {dir:'⬆',txt:`Continue on ${hw} towards ${to}`,dist:Math.round(dist*0.35),road:hw},
+    {dir:'↗',txt:`Keep right at fork — stay on ${hw}`,dist:8,road:hw},
+    {dir:'⬆',txt:`Pass through Toll Plaza — ${hw}`,dist:45,road:hw},
+    {dir:'⬆',txt:`Continue straight — ${Math.round(dist*0.3)} km highway stretch`,dist:Math.round(dist*0.3),road:hw},
+    {dir:'⚖',txt:`Weigh Bridge checkpoint ahead — have documents`,dist:5,road:hw},
+    {dir:'⬆',txt:`Continue on highway`,dist:Math.round(dist*0.15),road:hw},
+    {dir:'↙',txt:`Bear left at city outskirts`,dist:7,road:'City Link Road'},
+    {dir:'⬅',txt:`Turn left — enter ${to} city limits`,dist:4,road:'City Ring Road'},
+    {dir:'🏁',txt:`Arrive at destination: ${to}`,dist:0,road:'Destination'},
+  ];
+  return steps;
+}
+
+function startNav(){
+  navActive=true;navStepIdx=0;
+  document.getElementById('navToggle').classList.add('on');
+  document.getElementById('navCompass').classList.add('show');
+  stab('nav');
+  renderNavPanel();
+  navInterval=setInterval(autoAdvanceNav,8000);
+}
+
+function renderNavPanel(){
+  if(!navSteps.length)return;
+  const step=navSteps[navStepIdx];
+  const total=navSteps.length;
+  const remDist=navSteps.slice(navStepIdx).reduce((s,x)=>s+x.dist,0);
+  const eta=Math.round(remDist/55*60);
+
+  document.getElementById('ncDir').textContent=step.dir+' '+step.txt;
+  document.getElementById('ncDist').textContent=step.dist>0?`In ${step.dist} km`:'Arrived!';
+  document.getElementById('ncEta').textContent=`ETA: ${Math.floor(eta/60)}h ${eta%60}min remaining`;
+
+  document.getElementById('navContent').innerHTML=`
+    <div class="nav-panel">
+      <div class="nav-title">🧭 NAVIGATION <span style="font-size:12px;color:var(--muted);font-weight:400">Step ${navStepIdx+1}/${total}</span></div>
+      <div class="nav-current">
+        <div class="nav-curr-dir">${step.dir} ${step.txt}</div>
+        <div class="nav-curr-dist">${step.dist>0?'In '+step.dist+' km':'Arrived!'}</div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">📍 Road: ${step.road} • Remaining: ~${remDist} km • ETA: ${Math.floor(eta/60)}h${eta%60}m</div>
+      ${navSteps.slice(navStepIdx+1,navStepIdx+5).map((s,i)=>`
+        <div class="nav-step">
+          <div class="nav-num">${navStepIdx+i+2}</div>
+          <div><div class="nav-txt">${s.dir} ${s.txt}</div><div class="nav-dist">${s.dist>0?s.dist+' km':''}</div></div>
+        </div>`).join('')}
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <button style="flex:1;background:var(--blue);color:#000;border:none;padding:9px;border-radius:7px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:13px;cursor:pointer;" onclick="prevNav()">◀ PREV</button>
+        <button style="flex:1;background:var(--green);color:#fff;border:none;padding:9px;border-radius:7px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:13px;cursor:pointer;" onclick="nextNav()">NEXT ▶</button>
+      </div>
+      <button class="nav-btn" onclick="stopNav()">⏹ STOP NAVIGATION</button>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-top:8px;padding:8px;background:var(--card);border-radius:7px;border-left:3px solid var(--orange);">
+      🍽 <b style="color:var(--orange)">Food on this route:</b> ${countFoodNearRoute()} spots nearby. Toggle 🍽 Food layer to see them on map.
+    </div>`;
+}
+
+function countFoodNearRoute(){return Math.floor(Math.random()*8)+5;}
+
+function nextNav(){
+  if(navStepIdx<navSteps.length-1){navStepIdx++;renderNavPanel();}
+  else{stopNav();alert('✅ You have arrived at your destination!');}
+}
+function prevNav(){if(navStepIdx>0){navStepIdx--;renderNavPanel();}}
+function autoAdvanceNav(){if(navActive&&navStepIdx<navSteps.length-1)nextNav();}
+function stopNav(){
+  navActive=false;clearInterval(navInterval);
+  document.getElementById('navToggle').classList.remove('on');
+  document.getElementById('navCompass').classList.remove('show');
+  document.getElementById('navContent').innerHTML=`<div style="text-align:center;padding:20px;color:var(--muted)"><div style="font-size:40px;margin-bottom:10px">🧭</div><div>Plan a route to start navigation</div></div>`;
+}
+function toggleNavMode(){navActive?stopNav():alert('Plan a route first from the 🗺 ROUTE tab');}
+
+// ===========================================================
+// UI FILL
+// ===========================================================
+let foodFilter='all';
+function filterFood(f){foodFilter=f;renderFood(document.getElementById('foodSearch').value);}
+
+function renderFood(q=''){
+  const el=document.getElementById('foodList');if(!el)return;
+  let fd=FOOD_DATA;
+  if(q)fd=fd.filter(f=>f.n.toLowerCase().includes(q.toLowerCase())||f.city.toLowerCase().includes(q.toLowerCase())||f.hw.toLowerCase().includes(q.toLowerCase())||f.desc.toLowerCase().includes(q.toLowerCase()));
+  if(foodFilter!=='all'){
+    if(foodFilter==='veg')fd=fd.filter(f=>f.diet==='veg');
+    else if(foodFilter==='nonveg')fd=fd.filter(f=>f.diet==='nonveg');
+    else if(foodFilter==='dhaba')fd=fd.filter(f=>f.type==='dhaba');
+    else if(foodFilter==='chai')fd=fd.filter(f=>f.type==='chai');
+  }
+  el.innerHTML=fd.length?fd.map(f=>{
+    const dc=f.diet==='veg'?'g':f.diet==='nonveg'?'r':'';
+    const dl=f.diet==='veg'?'🥗 VEG':f.diet==='nonveg'?'🍗 NON-VEG':'🍽 VEG+NON';
+    return `<div class="fcard" onclick="map&&map.setView([${f.lat},${f.lng}],14)">
+      <div class="fh"><div class="fn">${f.type==='chai'?'☕':f.type==='sweets'?'🍬':f.type==='snacks'?'🥨':'🍽'} ${f.n}</div><div class="frating">⭐${f.rating}</div></div>
+      <div style="margin-bottom:4px;"><span class="fbadge ${f.diet}">${dl}</span> <span class="fbadge">${f.hw}</span> <span class="tag o" style="font-size:9px">${f.type.toUpperCase()}</span></div>
+      <div class="ab" style="margin-bottom:4px">${f.desc}</div>
+      <div class="fi2"><span>📍 ${f.city}</span><span>💰 ${f.price}</span><span>🕐 ${f.open}</span></div>
+    </div>`;
+  }).join(''):`<div style="text-align:center;padding:20px;color:var(--muted);font-size:12px">No food spots found. Try another search.</div>`;
+}
+
+function renderService(q=''){
+  const el=document.getElementById('serviceList');if(!el)return;
+  el.innerHTML=SERVICE_DATA.filter(s=>!q||s.city.toLowerCase().includes(q.toLowerCase())||s.n.toLowerCase().includes(q.toLowerCase()))
+    .map(s=>`<div class="ac rp" style="cursor:pointer" onclick="map&&map.setView([${s.lat},${s.lng}],14)">
+      <div class="ah"><span>${s.i}</span><span class="at">${s.n}</span></div>
+      <div class="ab">${s.desc}</div>
+      <div class="am">📍 ${s.city} • ${s.dist} • ${s.r}</div>
+    </div>`).join('');
+}
+
+function renderParking(q=''){
+  const el=document.getElementById('parkList');if(!el)return;
+  el.innerHTML=PARKING_DATA.filter(p=>!q||p.city.toLowerCase().includes(q.toLowerCase())||p.n.toLowerCase().includes(q.toLowerCase()))
+    .map(p=>{
+      const c=p.avail===0?'f':p.avail<50?'l':'a';
+      const s=p.avail===0?'FULL':p.avail<50?p.avail+' LEFT':p.avail+' FREE';
+      return `<div class="pcard" onclick="map&&map.setView([${p.lat},${p.lng}],14)">
+        <div class="ph"><div class="pn">🅿 ${p.n}</div><div class="ps ${c}">${s}</div></div>
+        <div class="pi"><span>📍 ${p.city}</span><span>📏 ${p.dist}</span><span>🚛 ${p.slots} total</span></div>
+        <div style="margin-top:5px">${p.f.map(x=>`<span class="tag b">${x}</span>`).join(' ')}</div>
+      </div>`;
+    }).join('');
+}
+
+function fillUI(){
+  // Alerts
+  const al=document.getElementById('alertList');
+  al&&(al.innerHTML=ALERTS_DATA.map(a=>{
+    const cls={w:'w',ok:'ok',inf:'inf','':''}[a.type];
+    return `<div class="ac ${cls}"><div class="ah"><span>${a.icon}</span><span class="at">${a.title}</span></div><div class="ab">${a.body}</div><div class="am">📍 ${a.loc} ${a.tags.map(t=>`<span class="tag ${t.includes('DANGER')||t.includes('BAN')||t.includes('RESTRICT')?'r':t.includes('CLEAR')?'g':''}">${t}</span>`).join('')}</div></div>`;
+  }).join(''));
+  renderFood();renderService();renderParking();
+}
+
+// Tabs
+function stab(n){
+  const ns=['route','nav','food','layers','alerts','service','park'];
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('on',ns[i]===n));
+  document.querySelectorAll('.tc').forEach(t=>t.classList.remove('on'));
+  document.getElementById('st-'+n).classList.add('on');
+}
+function selL(el){document.querySelectorAll('.lt').forEach(l=>l.classList.remove('sel'));el.classList.add('sel');}
+
+// Search
+const si=document.getElementById('sinput');
+const sb=document.getElementById('sugbox');
+si&&si.addEventListener('input',()=>{
+  const q=si.value.toLowerCase();if(!q){sb.style.display='none';return;}
+  const f=SUGGESTIONS.filter(s=>s.t.toLowerCase().includes(q)).slice(0,8);
+  if(!f.length){sb.style.display='none';return;}
+  sb.innerHTML=f.map(s=>`<div class="sugitem" onclick="pickS('${s.t}')">${s.i} ${s.t}</div>`).join('');
+  sb.style.display='block';
+});
+document.addEventListener('click',e=>{if(!e.target.closest('.srch'))sb.style.display='none';});
+si&&si.addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
+function pickS(t){si.value=t;sb.style.display='none';doSearch();}
+
+function doSearch(){
+  if(!mapReady)return;
+  const q=si.value.toLowerCase().trim();
+  const city=Object.keys(CITIES).find(c=>q.includes(c.toLowerCase()));
+  if(city){map.setView(CITIES[city],12);}
+  if(q.includes('food')||q.includes('dhaba')){toggleL('food',true);stab('food');renderFood(q.replace('food','').replace('dhaba','').trim());}
+  if(q.includes('service')||q.includes('repair')){toggleL('service',true);stab('service');}
+  if(q.includes('park')){toggleL('parking',true);stab('park');}
+  if(q.includes('danger')){toggleL('danger',true);}
+  if(q.includes('restrict')||q.includes('time')){openTime();}
+  sb.style.display='none';
+}
+
+// SOS
+function openSOS(){document.getElementById('sosModal').classList.add('open');}
+function sendSOS(t){
+  const d=document.getElementById('sosdone');d.textContent=`✅ ${t.toUpperCase()} SOS Sent! Help dispatched. Stay at location.`;d.style.display='block';
+  document.querySelector('.sosopts').style.opacity='.4';document.querySelector('.sosopts').style.pointerEvents='none';
+  setTimeout(()=>{d.style.display='none';document.querySelector('.sosopts').style.opacity='1';document.querySelector('.sosopts').style.pointerEvents='auto';},5000);
+}
+function openTime(){
+  const tb=document.getElementById('ttable');
+  tb.innerHTML=TIME_RESTRICTIONS.map(([c,r,t,a])=>`<tr><td style="font-weight:600;color:#e2e8f0">${c}</td><td style="color:#ef4444">${r}</td><td style="color:#94a3b8">${t}</td><td style="color:#10b981;font-weight:700">${a}</td></tr>`).join('');
+  document.getElementById('timeModal').classList.add('open');
+}
+function closeMd(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.mdbg').forEach(m=>m.addEventListener('click',e=>{if(e.target===e.currentTarget)m.classList.remove('open');}));
+
+// Clock
+function tick(){
+  const now=new Date();const t=now.toLocaleTimeString('en-IN',{hour12:false});
+  const h=now.getHours(); const day=h>=8&&h<22;
+  const ce=document.getElementById('clk'); if(ce){ce.textContent='🕐 '+t;ce.style.color=day?'#ef4444':'#10b981';}
+  const cs=document.getElementById('clkst'); if(cs)cs.textContent=`🕐 ${t} — ${day?'⛔ Restrictions Active':'✅ Night Window Open'}`;
+}
+tick();setInterval(tick,1000);
+
+// Login particles
+(function(){
+  const bg=document.getElementById('lbg');if(!bg)return;
+  for(let i=0;i<25;i++){const p=document.createElement('div');p.className='particle';p.style.left=Math.random()*100+'%';p.style.animationDuration=(5+Math.random()*9)+'s';p.style.animationDelay=(Math.random()*7)+'s';p.style.setProperty('--dx',(Math.random()-.5)*120+'px');bg.appendChild(p);}
+})();
+</script>
+</body>
+</html>

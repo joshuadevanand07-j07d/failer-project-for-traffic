@@ -1,0 +1,1600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Traffic Twin — Bengaluru Road Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Share+Tech+Mono&family=Exo+2:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg0: #030508;
+  --bg1: #070c14;
+  --bg2: #0c1220;
+  --bg3: #111a2c;
+  --bg4: #172135;
+  --border: #1c2d45;
+  --border2: #243650;
+  --c1: #00e5ff;
+  --c2: #0080ff;
+  --c3: #7c3aed;
+  --c4: #ff6b35;
+  --c5: #00ff88;
+  --c6: #ffd60a;
+  --c7: #ff3b5c;
+  --c8: #ff9500;
+  --c1g: rgba(0,229,255,0.12);
+  --c1b: rgba(0,229,255,0.06);
+  --c5g: rgba(0,255,136,0.12);
+  --c7g: rgba(255,59,92,0.12);
+  --text: #cce0f4;
+  --text2: #7a9bbf;
+  --text3: #3a5570;
+  --text4: #1e3048;
+  --font-display: 'Orbitron', monospace;
+  --font-mono: 'Share Tech Mono', monospace;
+  --font-body: 'Exo 2', sans-serif;
+  --r: 6px;
+}
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html, body { height:100%; overflow:hidden; background:var(--bg0); }
+body { font-family:var(--font-body); color:var(--text); font-size:14px; }
+::-webkit-scrollbar { width:3px; height:3px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border2); border-radius:3px; }
+
+body::before {
+  content:'';
+  position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:
+    radial-gradient(ellipse 60% 50% at 15% 50%, rgba(0,80,160,0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 60% at 85% 30%, rgba(0,229,255,0.05) 0%, transparent 60%),
+    linear-gradient(rgba(0,229,255,0.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,229,255,0.018) 1px, transparent 1px);
+  background-size: auto, auto, 48px 48px, 48px 48px;
+  animation: bgShift 12s ease-in-out infinite alternate;
+}
+@keyframes bgShift {
+  0%   { background-position: 0 0, 0 0, 0 0, 0 0; }
+  100% { background-position: 0 0, 0 0, 48px 48px, 48px 48px; }
+}
+
+#app { position:relative; z-index:1; display:flex; flex-direction:column; height:100vh; }
+
+#topbar {
+  height:54px; flex-shrink:0;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 16px;
+  background:rgba(7,12,20,0.95);
+  border-bottom:1px solid var(--border);
+  backdrop-filter:blur(20px);
+  position:relative; z-index:200;
+}
+.tb-brand { display:flex; align-items:center; gap:12px; }
+.tb-logo {
+  width:34px; height:34px;
+  background:var(--c1g); border:1px solid rgba(0,229,255,0.3); border-radius:8px;
+  display:flex; align-items:center; justify-content:center; font-size:1.1rem;
+  box-shadow:0 0 16px rgba(0,229,255,0.15);
+  animation: logoGlow 3s ease-in-out infinite;
+}
+@keyframes logoGlow {
+  0%,100%{box-shadow:0 0 16px rgba(0,229,255,0.15);}
+  50%{box-shadow:0 0 28px rgba(0,229,255,0.3);}
+}
+.tb-title { display:flex; flex-direction:column; }
+.tb-name { font-family:var(--font-display); font-size:0.85rem; font-weight:700; letter-spacing:4px; color:var(--c1); text-shadow:0 0 12px rgba(0,229,255,0.5); }
+.tb-sub { font-family:var(--font-mono); font-size:0.6rem; color:var(--text3); letter-spacing:2px; }
+.tb-nav { display:flex; gap:3px; }
+.nav-btn {
+  display:flex; align-items:center; gap:7px;
+  padding:7px 14px; background:transparent; border:1px solid transparent;
+  border-radius:var(--r); color:var(--text2); font-family:var(--font-body);
+  font-size:0.82rem; font-weight:600; letter-spacing:0.5px; cursor:pointer; transition:all 0.18s;
+}
+.nav-btn:hover { color:var(--text); background:var(--bg3); border-color:var(--border2); }
+.nav-btn.active { color:var(--c1); background:var(--c1b); border-color:rgba(0,229,255,0.25); text-shadow:0 0 8px rgba(0,229,255,0.4); }
+.nav-icon { font-size:0.95rem; }
+.tb-right { display:flex; align-items:center; gap:10px; }
+.stat-chip { font-family:var(--font-mono); font-size:0.68rem; padding:4px 10px; border-radius:20px; display:flex; align-items:center; gap:6px; white-space:nowrap; }
+.sc-green { background:var(--c5g); color:var(--c5); border:1px solid rgba(0,255,136,0.2); }
+.sc-cyan  { background:var(--c1b); color:var(--c1); border:1px solid rgba(0,229,255,0.15); }
+.sc-time  { background:var(--bg3); color:var(--text2); border:1px solid var(--border); }
+.live-dot { width:7px; height:7px; border-radius:50%; background:var(--c5); animation:livePulse 1.4s ease-in-out infinite; }
+@keyframes livePulse { 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:0.35;transform:scale(0.65);} }
+
+#main { flex:1; overflow:hidden; position:relative; }
+.panel { display:none; width:100%; height:100%; }
+.panel.active { display:flex; }
+
+.card { background:var(--bg2); border:1px solid var(--border); border-radius:var(--r); }
+.card-title {
+  font-family:var(--font-mono); font-size:0.65rem; letter-spacing:2.5px;
+  text-transform:uppercase; color:var(--text3); display:flex; align-items:center; gap:8px; margin-bottom:12px;
+}
+.card-title::before { content:'';display:inline-block;width:3px;height:12px;background:var(--c1);border-radius:2px;box-shadow:0 0 6px var(--c1); }
+.btn { display:inline-flex; align-items:center; gap:6px; padding:8px 16px; border-radius:var(--r); font-family:var(--font-body); font-size:0.82rem; font-weight:600; cursor:pointer; border:none; transition:all 0.18s; letter-spacing:0.3px; }
+.btn-primary { background:var(--c1); color:#000; }
+.btn-primary:hover { background:#33eeff; box-shadow:0 0 20px rgba(0,229,255,0.35); }
+.btn-ghost { background:transparent; color:var(--text2); border:1px solid var(--border2); }
+.btn-ghost:hover { color:var(--text); border-color:var(--c1); background:var(--c1b); }
+.btn-red { background:var(--c7g); color:var(--c7); border:1px solid rgba(255,59,92,0.3); }
+.btn-red:hover { background:rgba(255,59,92,0.2); }
+
+/* ═══ MAP PANEL ═══ */
+#panel-map { flex-direction:row; }
+.map-sidebar { width:230px; flex-shrink:0; background:var(--bg1); border-right:1px solid var(--border); display:flex; flex-direction:column; overflow:hidden; }
+.map-sidebar-block { padding:14px; border-bottom:1px solid var(--border); }
+.city-avg-big { text-align:center; padding:10px 0 6px; }
+.city-avg-num { font-family:var(--font-display); font-size:2.6rem; font-weight:700; line-height:1; transition:color 0.5s; text-shadow:0 0 20px currentColor; }
+.city-avg-lbl { font-family:var(--font-mono); font-size:0.6rem; color:var(--text3); letter-spacing:2px; text-transform:uppercase; margin-top:4px; }
+.hour-slider-wrap { margin-top:10px; }
+.slider-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+.slider-lbl { font-family:var(--font-mono); font-size:0.7rem; color:var(--text2); }
+.hour-pill { font-family:var(--font-mono); font-size:0.68rem; background:var(--c1b); color:var(--c1); padding:2px 8px; border-radius:4px; border:1px solid rgba(0,229,255,0.2); }
+input[type=range] { width:100%; -webkit-appearance:none; height:4px; background:var(--bg4); border-radius:4px; border:none; cursor:pointer; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; height:16px; border-radius:50%; background:var(--c1); border:2px solid var(--bg0); box-shadow:0 0 10px rgba(0,229,255,0.5); }
+input[type=range]:disabled { opacity:0.5; cursor:default; }
+.slider-ticks { display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:0.58rem; color:var(--text4); margin-top:4px; }
+.btn-row { display:flex; gap:6px; margin-top:10px; }
+.btn-row .btn { flex:1; justify-content:center; font-size:0.76rem; padding:7px; }
+.legend-item { display:flex; align-items:center; gap:9px; padding:3px 0; }
+.leg-dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+.leg-lbl { font-family:var(--font-mono); font-size:0.68rem; color:var(--text2); }
+.road-list-wrap { flex:1; overflow-y:auto; padding:10px; display:flex; flex-direction:column; gap:5px; }
+.road-item { padding:7px 8px; border-radius:4px; cursor:pointer; border:1px solid transparent; transition:all 0.15s; }
+.road-item:hover { background:var(--bg3); border-color:var(--border); }
+.road-item.selected { background:var(--c1b); border-color:rgba(0,229,255,0.2); }
+.ri-name { font-size:0.75rem; font-weight:600; color:var(--text2); margin-bottom:4px; }
+.ri-bar-row { display:flex; align-items:center; gap:6px; }
+.ri-track { flex:1; height:3px; background:var(--bg4); border-radius:3px; overflow:hidden; }
+.ri-fill { height:100%; border-radius:3px; transition:width 0.6s ease; }
+.ri-pct { font-family:var(--font-mono); font-size:0.65rem; width:28px; text-align:right; }
+.map-main { flex:1; position:relative; overflow:hidden; }
+#leaflet-map { width:100%; height:100%; }
+.map-overlay { position:absolute; z-index:500; pointer-events:none; }
+#map-live-badge {
+  top:12px; left:12px;
+  background:rgba(255,59,92,0.15); border:1px solid rgba(255,59,92,0.4); color:var(--c7);
+  font-family:var(--font-mono); font-size:0.68rem; font-weight:700; letter-spacing:2px;
+  padding:5px 12px; border-radius:4px; display:none; align-items:center; gap:6px; pointer-events:none;
+}
+#map-live-badge.show { display:flex; }
+#road-detail { width:0; overflow:hidden; background:var(--bg1); border-left:1px solid var(--border); transition:width 0.22s ease; flex-shrink:0; display:flex; flex-direction:column; }
+#road-detail.open { width:210px; }
+.rd-header { padding:14px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:flex-start; }
+.rd-road-name { font-family:var(--font-display); font-size:0.8rem; font-weight:700; color:var(--text); letter-spacing:1px; }
+.rd-type { font-family:var(--font-mono); font-size:0.6rem; color:var(--text3); letter-spacing:1px; margin-top:3px; }
+.close-x { background:none; border:none; color:var(--text3); cursor:pointer; font-size:1rem; line-height:1; padding:2px; transition:color 0.15s; }
+.close-x:hover { color:var(--text); }
+.rd-big-metric { text-align:center; padding:16px 14px; border-bottom:1px solid var(--border); }
+.rd-big-val { font-family:var(--font-display); font-size:2.6rem; font-weight:700; line-height:1; transition:color 0.4s; text-shadow:0 0 20px currentColor; }
+.rd-big-lbl { font-family:var(--font-mono); font-size:0.6rem; color:var(--text3); margin-top:4px; letter-spacing:2px; }
+.rd-grid { display:grid; grid-template-columns:1fr 1fr; }
+.rd-metric { padding:12px 14px; border-bottom:1px solid var(--border); text-align:center; }
+.rd-metric:nth-child(odd) { border-right:1px solid var(--border); }
+.rd-val { font-family:var(--font-mono); font-size:0.9rem; font-weight:700; }
+.rd-lbl { font-family:var(--font-mono); font-size:0.58rem; color:var(--text3); margin-top:3px; letter-spacing:1px; }
+.rd-action { padding:14px; margin-top:auto; }
+
+/* ═══ DASHBOARD ═══ */
+#panel-dashboard { flex-direction:column; padding:16px; gap:14px; overflow-y:auto; }
+.kpi-row { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+.kpi-card { padding:16px; display:flex; flex-direction:column; gap:8px; position:relative; overflow:hidden; animation:fadeUp 0.4s ease both; transition:transform 0.18s, border-color 0.18s; }
+.kpi-card:hover { transform:translateY(-3px); border-color:var(--border2); }
+@keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+.kpi-card::after { content:''; position:absolute; top:0; right:0; width:100px; height:100px; background:radial-gradient(circle at top right, rgba(0,229,255,0.06), transparent 70%); pointer-events:none; }
+.kpi-icon { font-size:1.4rem; }
+.kpi-top { display:flex; justify-content:space-between; align-items:flex-start; }
+.kpi-badge { font-family:var(--font-mono); font-size:0.58rem; padding:2px 6px; border-radius:3px; }
+.kpi-val { font-family:var(--font-display); font-size:1.9rem; font-weight:700; line-height:1.1; }
+.kpi-lbl { font-family:var(--font-mono); font-size:0.62rem; color:var(--text3); letter-spacing:1px; text-transform:uppercase; }
+.kpi-bar { height:2px; background:var(--border); border-radius:2px; overflow:hidden; margin-top:2px; }
+.kpi-bar-fill { height:100%; border-radius:2px; transition:width 1.2s ease; }
+.chart-grid { display:grid; grid-template-columns:1fr 320px; gap:14px; }
+.chart-grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.chart-card { padding:16px; }
+canvas { max-height:200px; }
+.top-list { display:flex; flex-direction:column; gap:10px; margin-top:4px; }
+.tl-row { display:flex; align-items:center; gap:10px; }
+.tl-rank { font-family:var(--font-mono); font-size:0.65rem; color:var(--text4); width:12px; }
+.tl-info { flex:1; min-width:0; }
+.tl-name { font-size:0.78rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tl-sub { font-size:0.62rem; color:var(--text3); }
+.tl-right { display:flex; align-items:center; gap:6px; }
+.tl-bar-track { width:60px; height:4px; background:var(--bg4); border-radius:4px; overflow:hidden; }
+.tl-bar-fill { height:100%; border-radius:4px; }
+.tl-pct { font-family:var(--font-mono); font-size:0.65rem; width:28px; text-align:right; }
+.sys-metric-row { display:flex; flex-direction:column; gap:12px; margin-top:4px; }
+.sm-item { }
+.sm-top { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px; }
+.sm-lbl { font-family:var(--font-mono); font-size:0.65rem; color:var(--text3); letter-spacing:1px; }
+.sm-val { font-family:var(--font-mono); font-size:0.85rem; font-weight:700; }
+.sm-track { height:3px; background:var(--bg4); border-radius:3px; overflow:hidden; }
+.sm-fill { height:100%; border-radius:3px; transition:width 1.2s ease; }
+
+/* ═══ OPTIMIZER ═══ */
+#panel-optimizer { flex-direction:row; gap:0; overflow:hidden; }
+.opt-left { width:210px; flex-shrink:0; background:var(--bg1); border-right:1px solid var(--border); display:flex; flex-direction:column; overflow-y:auto; padding:14px; gap:14px; }
+.opt-center { flex:1; padding:16px; display:flex; flex-direction:column; gap:14px; overflow-y:auto; }
+.opt-right { width:230px; flex-shrink:0; background:var(--bg1); border-left:1px solid var(--border); display:flex; flex-direction:column; overflow-y:auto; padding:14px; gap:14px; }
+.junc-list { display:flex; flex-direction:column; gap:5px; }
+.junc-btn { display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--bg3); border:1px solid var(--border); border-radius:var(--r); cursor:pointer; text-align:left; font-family:var(--font-body); transition:all 0.15s; color:var(--text2); width:100%; }
+.junc-btn:hover { border-color:var(--border2); color:var(--text); }
+.junc-btn.active { background:var(--c1b); border-color:rgba(0,229,255,0.3); color:var(--c1); }
+.jb-id { font-family:var(--font-mono); font-size:0.68rem; background:var(--bg0); padding:2px 6px; border-radius:3px; flex-shrink:0; }
+.jb-name { font-size:0.8rem; font-weight:600; }
+.jb-dot { width:6px; height:6px; border-radius:50%; background:var(--c1); margin-left:auto; box-shadow:0 0 8px var(--c1); flex-shrink:0; opacity:0; transition:opacity 0.15s; }
+.junc-btn.active .jb-dot { opacity:1; }
+.signal-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.sig-phase { display:flex; flex-direction:column; align-items:center; gap:5px; padding:12px 8px; background:var(--bg3); border:1px solid var(--border); border-radius:var(--r); transition:all 0.35s; }
+.sig-phase.green { border-color:rgba(0,255,136,0.35); background:rgba(0,255,136,0.06); box-shadow:0 0 20px rgba(0,255,136,0.12); }
+.sig-phase.red { border-color:rgba(255,59,92,0.25); }
+.sig-light { width:22px; height:22px; border-radius:50%; transition:all 0.35s; }
+.sig-phase.green .sig-light { background:var(--c5); box-shadow:0 0 18px var(--c5), 0 0 40px rgba(0,255,136,0.25); }
+.sig-phase.red .sig-light { background:var(--c7); box-shadow:0 0 8px rgba(255,59,92,0.4); }
+.sig-dir { font-family:var(--font-mono); font-size:0.65rem; color:var(--text2); letter-spacing:1px; }
+.sig-time { font-family:var(--font-mono); font-size:0.72rem; color:var(--text3); }
+.opt-radar-wrap { position:relative; width:100%; }
+#opt-radar-canvas { width:100% !important; }
+.result-cards { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+.rc { padding:14px; text-align:center; background:var(--bg3); border:1px solid var(--border); border-radius:var(--r); }
+.rc.highlight { background:var(--c1b); border-color:rgba(0,229,255,0.2); }
+.rc-val { font-family:var(--font-display); font-size:1.3rem; font-weight:700; }
+.rc-lbl { font-family:var(--font-mono); font-size:0.58rem; color:var(--text3); margin-top:4px; letter-spacing:1px; text-transform:uppercase; }
+.reco-box { display:flex; gap:10px; align-items:flex-start; padding:12px 14px; background:rgba(255,214,10,0.05); border:1px solid rgba(255,214,10,0.15); border-radius:var(--r); font-size:0.82rem; color:#c4b030; line-height:1.5; }
+.timing-tbl { width:100%; border-collapse:collapse; }
+.timing-tbl th { font-family:var(--font-mono); font-size:0.6rem; letter-spacing:1.5px; color:var(--text4); text-align:left; padding:4px 6px; border-bottom:1px solid var(--border); }
+.timing-tbl td { padding:9px 6px; border-bottom:1px solid var(--border); font-family:var(--font-mono); font-size:0.78rem; }
+.timing-tbl tr:last-child td { border-bottom:none; }
+.td-dir{color:var(--text2);} .td-cur{color:var(--c4);} .td-opt{color:var(--c1);} .td-pos{color:var(--c5);} .td-neg{color:var(--c7);}
+.algo-info-list { display:flex; flex-direction:column; gap:8px; }
+.ai-row { display:flex; justify-content:space-between; align-items:center; }
+.ai-key { font-family:var(--font-mono); font-size:0.65rem; color:var(--text3); }
+.ai-val { font-family:var(--font-mono); font-size:0.68rem; color:var(--text); text-align:right; }
+.badge-algo { font-family:var(--font-mono); font-size:0.62rem; padding:2px 9px; border-radius:4px; background:rgba(124,58,237,0.15); color:#a78bfa; border:1px solid rgba(124,58,237,0.25); }
+
+/* ═══ LIVE FEED ═══ */
+#panel-live { flex-direction:column; overflow:hidden; }
+.live-toolbar { display:flex; align-items:center; justify-content:space-between; padding:10px 16px; background:var(--bg1); border-bottom:1px solid var(--border); flex-shrink:0; gap:16px; }
+.lt-status { display:flex; align-items:center; gap:8px; font-family:var(--font-mono); font-size:0.72rem; font-weight:700; letter-spacing:1px; }
+.lt-conn { width:8px; height:8px; border-radius:50%; background:var(--text3); transition:all 0.3s; }
+.lt-conn.on { background:var(--c5); box-shadow:0 0 10px var(--c5); animation:livePulse 1.2s ease-in-out infinite; }
+.lt-stats { display:flex; gap:20px; }
+.lt-stat { font-size:0.78rem; color:var(--text2); }
+.lt-stat strong { color:var(--text); }
+.lt-actions { display:flex; gap:8px; }
+.live-body { display:grid; grid-template-columns:1fr 300px; flex:1; overflow:hidden; }
+.live-grid-panel { padding:14px; overflow-y:auto; border-right:1px solid var(--border); }
+.live-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:9px; }
+.ltile { background:var(--bg2); border:1px solid var(--border); border-radius:var(--r); padding:12px; transition:border-color 0.5s; }
+.lt-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+.lt-id { font-size:0.7rem; font-weight:600; color:var(--text2); }
+.lt-badge { font-family:var(--font-mono); font-size:0.58rem; font-weight:700; padding:2px 7px; border-radius:3px; border:1px solid; letter-spacing:0.5px; }
+.lt-val { font-family:var(--font-display); font-size:1.6rem; font-weight:700; line-height:1; margin-bottom:8px; transition:color 0.5s; }
+.lt-bar-track { height:4px; background:var(--bg4); border-radius:4px; overflow:hidden; }
+.lt-bar-fill { height:100%; border-radius:4px; }
+.live-empty { grid-column:1/-1; display:flex; flex-direction:column; align-items:center; justify-content:center; height:180px; gap:8px; color:var(--text3); font-size:0.85rem; }
+.live-log-panel { display:flex; flex-direction:column; overflow:hidden; padding:14px; }
+.log-scroll { flex:1; overflow-y:auto; margin-top:8px; display:flex; flex-direction:column; gap:3px; }
+.log-line { display:flex; gap:8px; padding:4px 6px; border-radius:3px; font-family:var(--font-mono); font-size:0.68rem; line-height:1.4; }
+.log-ts { color:var(--text4); flex-shrink:0; }
+.log-msg { color:var(--text3); }
+.log-line.alert { background:rgba(255,59,92,0.05); border-left:2px solid rgba(255,59,92,0.35); }
+.log-line.alert .log-msg { color:#e07080; }
+.log-line.sys .log-msg { color:var(--c1); }
+.log-line.warn .log-msg { color:var(--c6); }
+.log-empty { color:var(--text4); font-size:0.78rem; font-style:italic; text-align:center; margin-top:20px; }
+.spinner { width:30px; height:30px; border:2px solid var(--border2); border-top-color:var(--c1); border-radius:50%; animation:spin 0.7s linear infinite; margin:0 auto; }
+@keyframes spin { to { transform:rotate(360deg); } }
+
+/* ═══ LEAFLET OVERRIDES ═══ */
+.leaflet-control-zoom a { background:var(--bg2) !important; border-color:var(--border2) !important; color:var(--text2) !important; }
+.leaflet-control-zoom a:hover { background:var(--bg3) !important; color:var(--c1) !important; }
+.leaflet-popup-content-wrapper { background:var(--bg2) !important; color:var(--text) !important; border:1px solid var(--border2) !important; border-radius:var(--r) !important; box-shadow:0 4px 24px rgba(0,0,0,0.6) !important; }
+.leaflet-popup-tip { background:var(--bg2) !important; }
+.leaflet-popup-content { font-family:var(--font-mono); font-size:0.75rem !important; margin:12px 14px !important; }
+.leaflet-bar { border:1px solid var(--border2) !important; border-radius:var(--r) !important; }
+
+.scroll-y { overflow-y:auto; overflow-x:hidden; }
+.muted { color:var(--text3); }
+.section-sep { height:1px; background:linear-gradient(to right, transparent, var(--border), transparent); margin:4px 0; }
+
+/* ═══════════════════════════════════════════════════════
+   ALTERNATE ROUTES PANEL
+   ═══════════════════════════════════════════════════════ */
+#panel-routes { flex-direction:row; overflow:hidden; }
+
+.routes-sidebar {
+  width:300px; flex-shrink:0;
+  background:var(--bg1); border-right:1px solid var(--border);
+  display:flex; flex-direction:column; overflow:hidden;
+}
+
+.routes-sidebar-inner { flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:14px; }
+
+.node-select-group { display:flex; flex-direction:column; gap:8px; }
+.node-select-label { font-family:var(--font-mono); font-size:0.62rem; letter-spacing:2px; color:var(--text3); text-transform:uppercase; margin-bottom:2px; }
+
+.node-select {
+  width:100%; padding:9px 12px;
+  background:var(--bg3); border:1px solid var(--border);
+  border-radius:var(--r); color:var(--text); font-family:var(--font-mono); font-size:0.78rem;
+  cursor:pointer; transition:border-color 0.15s; appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%233a5570' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right 12px center;
+  padding-right:32px;
+}
+.node-select:focus { outline:none; border-color:rgba(0,229,255,0.4); }
+.node-select option { background:var(--bg2); color:var(--text); }
+
+.route-swap-btn {
+  display:flex; align-items:center; justify-content:center;
+  width:32px; height:32px; margin:0 auto;
+  background:var(--bg4); border:1px solid var(--border2);
+  border-radius:50%; cursor:pointer; color:var(--text3);
+  font-size:1rem; transition:all 0.15s;
+}
+.route-swap-btn:hover { color:var(--c1); border-color:rgba(0,229,255,0.3); background:var(--c1b); transform:rotate(180deg); }
+
+.time-control-mini { display:flex; flex-direction:column; gap:8px; }
+
+.find-routes-btn {
+  width:100%; justify-content:center; padding:11px;
+  font-size:0.88rem; letter-spacing:1px;
+  background:linear-gradient(135deg, #00b4cc, #0080ff);
+  color:#000; font-weight:700;
+  box-shadow:0 0 24px rgba(0,229,255,0.2);
+}
+.find-routes-btn:hover { box-shadow:0 0 32px rgba(0,229,255,0.4); transform:translateY(-1px); }
+
+.route-results { display:flex; flex-direction:column; gap:8px; }
+
+.route-card {
+  padding:12px;
+  background:var(--bg3); border:1px solid var(--border);
+  border-radius:var(--r); cursor:pointer; transition:all 0.2s;
+  position:relative; overflow:hidden;
+}
+.route-card::before {
+  content:''; position:absolute; left:0; top:0; bottom:0; width:3px;
+}
+.route-card.route-fastest::before { background:var(--c5); }
+.route-card.route-moderate::before { background:var(--c6); }
+.route-card.route-alt::before { background:var(--c1); }
+.route-card.route-congested::before { background:var(--c7); }
+
+.route-card.active { border-color:rgba(0,229,255,0.3); background:var(--c1b); }
+.route-card:hover { border-color:var(--border2); }
+
+.rc-top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px; }
+.rc-name { font-size:0.82rem; font-weight:700; color:var(--text); }
+.rc-badge {
+  font-family:var(--font-mono); font-size:0.58rem; font-weight:700;
+  padding:2px 8px; border-radius:3px;
+}
+.badge-fastest { background:rgba(0,255,136,0.12); color:var(--c5); border:1px solid rgba(0,255,136,0.25); }
+.badge-alt     { background:rgba(0,229,255,0.08); color:var(--c1); border:1px solid rgba(0,229,255,0.2); }
+.badge-slow    { background:rgba(255,107,53,0.12); color:var(--c4); border:1px solid rgba(255,107,53,0.25); }
+.badge-heavy   { background:rgba(255,59,92,0.10); color:var(--c7); border:1px solid rgba(255,59,92,0.2); }
+
+.rc-stats { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; }
+.rc-stat { text-align:center; }
+.rc-stat-val { font-family:var(--font-mono); font-size:0.85rem; font-weight:700; }
+.rc-stat-lbl { font-family:var(--font-mono); font-size:0.58rem; color:var(--text4); letter-spacing:0.5px; margin-top:1px; }
+
+.rc-path {
+  margin-top:8px; padding-top:8px; border-top:1px solid var(--border);
+  font-family:var(--font-mono); font-size:0.65rem; color:var(--text3);
+  display:flex; flex-wrap:wrap; align-items:center; gap:3px;
+}
+.path-node { color:var(--text2); }
+.path-arrow { color:var(--text4); }
+.path-road { color:var(--text3); font-size:0.58rem; }
+
+.rc-segment-bars { margin-top:8px; display:flex; gap:2px; height:5px; border-radius:3px; overflow:hidden; }
+.rc-seg-bar { height:100%; transition:flex 0.5s ease; }
+
+/* Routes Map */
+.routes-map-wrap { flex:1; position:relative; overflow:hidden; }
+#routes-leaflet-map { width:100%; height:100%; }
+
+/* Route Legend overlay */
+#routes-legend {
+  position:absolute; bottom:24px; right:16px; z-index:500;
+  background:rgba(7,12,20,0.9); border:1px solid var(--border);
+  border-radius:var(--r); padding:12px 16px;
+  backdrop-filter:blur(10px); pointer-events:none;
+  min-width:160px;
+}
+.rl-title { font-family:var(--font-mono); font-size:0.6rem; letter-spacing:2px; color:var(--text3); margin-bottom:10px; }
+.rl-item { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+.rl-line { width:26px; height:4px; border-radius:2px; }
+.rl-lbl { font-family:var(--font-mono); font-size:0.65rem; color:var(--text2); }
+
+/* Route detail drawer */
+#route-detail-drawer {
+  position:absolute; top:12px; right:16px; z-index:600;
+  width:280px;
+  background:rgba(7,12,20,0.96); border:1px solid var(--border2);
+  border-radius:var(--r); padding:16px;
+  backdrop-filter:blur(16px);
+  transition:transform 0.25s ease, opacity 0.25s ease;
+  transform:translateX(320px); opacity:0; pointer-events:none;
+}
+#route-detail-drawer.show { transform:translateX(0); opacity:1; pointer-events:all; }
+.rdd-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+.rdd-title { font-family:var(--font-display); font-size:0.82rem; color:var(--c1); letter-spacing:1px; }
+.rdd-metrics { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:12px; }
+.rdd-metric { text-align:center; padding:10px 6px; background:var(--bg3); border:1px solid var(--border); border-radius:4px; }
+.rdd-val { font-family:var(--font-mono); font-size:1rem; font-weight:700; }
+.rdd-lbl { font-family:var(--font-mono); font-size:0.56rem; color:var(--text3); letter-spacing:0.5px; margin-top:2px; }
+.rdd-hops { display:flex; flex-direction:column; gap:4px; }
+.rdd-hop { display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid var(--border); }
+.rdd-hop:last-child { border-bottom:none; }
+.hop-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.hop-info { flex:1; }
+.hop-road { font-size:0.72rem; font-weight:600; color:var(--text); }
+.hop-detail { font-family:var(--font-mono); font-size:0.58rem; color:var(--text3); }
+.hop-cong { font-family:var(--font-mono); font-size:0.65rem; font-weight:700; }
+
+/* No routes placeholder */
+.routes-placeholder {
+  flex:1; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:12px; color:var(--text3);
+  font-size:0.85rem; text-align:center; padding:20px;
+}
+.routes-placeholder-icon { font-size:3rem; opacity:0.5; }
+
+/* Comparison bar */
+#route-compare-bar {
+  position:absolute; bottom:0; left:0; right:0; z-index:500;
+  background:rgba(7,12,20,0.92); border-top:1px solid var(--border);
+  padding:10px 16px; display:none; align-items:center; gap:16px;
+  backdrop-filter:blur(10px);
+}
+#route-compare-bar.show { display:flex; }
+.rcb-title { font-family:var(--font-mono); font-size:0.6rem; letter-spacing:2px; color:var(--text3); flex-shrink:0; }
+.rcb-routes { display:flex; gap:16px; flex:1; }
+.rcb-route { display:flex; align-items:center; gap:8px; }
+.rcb-swatch { width:16px; height:4px; border-radius:2px; flex-shrink:0; }
+.rcb-info { font-family:var(--font-mono); font-size:0.7rem; color:var(--text2); }
+.rcb-info strong { color:var(--text); }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOPBAR -->
+  <header id="topbar">
+    <div class="tb-brand">
+      <div class="tb-logo">🌐</div>
+      <div class="tb-title">
+        <div class="tb-name">TRAFFIC TWIN</div>
+        <div class="tb-sub">BENGALURU ROAD INTELLIGENCE SYSTEM</div>
+      </div>
+    </div>
+    <nav class="tb-nav">
+      <button class="nav-btn active" data-tab="map"><span class="nav-icon">🗺️</span> Live Map</button>
+      <button class="nav-btn" data-tab="dashboard"><span class="nav-icon">📊</span> Analytics</button>
+      <button class="nav-btn" data-tab="optimizer"><span class="nav-icon">🚦</span> Signal AI</button>
+      <button class="nav-btn" data-tab="routes"><span class="nav-icon">🔀</span> Alt Routes</button>
+      <button class="nav-btn" data-tab="live"><span class="nav-icon">⚡</span> Live Feed</button>
+    </nav>
+    <div class="tb-right">
+      <div class="stat-chip sc-green"><div class="live-dot"></div><span id="chip-vehicles">14,823 vehicles</span></div>
+      <div class="stat-chip sc-cyan" id="chip-accuracy">87.4% accuracy</div>
+      <div class="stat-chip sc-time" id="chip-time">--:--</div>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main id="main">
+
+    <!-- MAP PANEL -->
+    <div id="panel-map" class="panel active">
+      <div class="map-sidebar">
+        <div class="map-sidebar-block">
+          <div class="card-title">CITY STATUS</div>
+          <div class="city-avg-big">
+            <div class="city-avg-num" id="city-avg-num" style="color:var(--c6)">--.-</div>
+            <div class="city-avg-lbl">Average Congestion</div>
+          </div>
+        </div>
+        <div class="map-sidebar-block">
+          <div class="card-title">TIME CONTROL</div>
+          <div class="hour-slider-wrap">
+            <div class="slider-row">
+              <span class="slider-lbl">Hour</span>
+              <span class="hour-pill" id="hour-pill">08:00</span>
+            </div>
+            <input type="range" id="hour-slider" min="0" max="23" value="8">
+            <div class="slider-ticks"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="live-toggle" onclick="toggleLiveMode()">▶ Live</button>
+            <button class="btn btn-ghost" onclick="updateMapForHour()">↻ Refresh</button>
+          </div>
+        </div>
+        <div class="map-sidebar-block">
+          <div class="card-title">LEGEND</div>
+          <div class="legend-item"><div class="leg-dot" style="background:#00ff88;box-shadow:0 0 8px #00ff88"></div><span class="leg-lbl">FREE FLOW &lt; 25%</span></div>
+          <div class="legend-item"><div class="leg-dot" style="background:#80ff44;box-shadow:0 0 8px #80ff44"></div><span class="leg-lbl">LIGHT 25–44%</span></div>
+          <div class="legend-item"><div class="leg-dot" style="background:#ffd60a;box-shadow:0 0 8px #ffd60a"></div><span class="leg-lbl">MODERATE 45–64%</span></div>
+          <div class="legend-item"><div class="leg-dot" style="background:#ff6b35;box-shadow:0 0 8px #ff6b35"></div><span class="leg-lbl">HEAVY 65–79%</span></div>
+          <div class="legend-item"><div class="leg-dot" style="background:#ff3b5c;box-shadow:0 0 8px #ff3b5c"></div><span class="leg-lbl">SEVERE ≥ 80%</span></div>
+        </div>
+        <div class="card-title" style="padding:12px 14px 4px;margin-bottom:0">ROAD SEGMENTS</div>
+        <div class="road-list-wrap" id="road-list"></div>
+      </div>
+      <div class="map-main">
+        <div id="leaflet-map"></div>
+        <div class="map-overlay" id="map-live-badge"><div class="live-dot"></div> LIVE</div>
+      </div>
+      <div id="road-detail">
+        <div class="rd-header">
+          <div><div class="rd-road-name" id="rd-name">—</div><div class="rd-type" id="rd-type">—</div></div>
+          <button class="close-x" onclick="closeRoadDetail()">✕</button>
+        </div>
+        <div class="rd-big-metric">
+          <div class="rd-big-val" id="rd-cong" style="color:var(--c6)">--.-</div>
+          <div class="rd-big-lbl">Congestion</div>
+        </div>
+        <div class="rd-grid">
+          <div class="rd-metric"><div class="rd-val" id="rd-speed" style="color:var(--c1)">--</div><div class="rd-lbl">KM/H</div></div>
+          <div class="rd-metric"><div class="rd-val" id="rd-time" style="color:var(--c4)">--</div><div class="rd-lbl">MIN</div></div>
+          <div class="rd-metric"><div class="rd-val" id="rd-level" style="color:var(--c5)">--</div><div class="rd-lbl">LEVEL</div></div>
+          <div class="rd-metric"><div class="rd-val" id="rd-conf" style="color:var(--c6)">--</div><div class="rd-lbl">CONFIDENCE</div></div>
+        </div>
+        <div class="rd-action">
+          <button class="btn btn-primary" style="width:100%;justify-content:center;font-size:0.78rem"
+            onclick="document.querySelector('[data-tab=optimizer]').click()">🚦 Optimize Signals</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DASHBOARD PANEL -->
+    <div id="panel-dashboard" class="panel">
+      <div class="kpi-row" id="kpi-row"></div>
+      <div class="chart-grid">
+        <div class="card chart-card">
+          <div class="card-title" style="justify-content:space-between;margin-bottom:8px">
+            24-HOUR CITY CONGESTION TREND
+            <span style="font-family:var(--font-mono);font-size:0.62rem;color:var(--c6);background:rgba(255,214,10,0.1);border:1px solid rgba(255,214,10,0.2);padding:2px 8px;border-radius:4px;">Peak: 08:00 & 18:00</span>
+          </div>
+          <canvas id="chart-trend"></canvas>
+        </div>
+        <div class="card chart-card">
+          <div class="card-title">TOP CONGESTED ROADS</div>
+          <div class="top-list" id="top-list"></div>
+        </div>
+      </div>
+      <div class="chart-grid2">
+        <div class="card chart-card">
+          <div class="card-title" style="justify-content:space-between;margin-bottom:8px">
+            ROAD COMPARISON
+            <div style="display:flex;gap:10px;font-family:var(--font-mono);font-size:0.6rem;">
+              <span style="color:var(--c1)">■ City</span><span style="color:var(--c4)">■ MG Road</span>
+              <span style="color:var(--c6)">■ NH48</span><span style="color:var(--c3)">■ CBD</span>
+            </div>
+          </div>
+          <canvas id="chart-compare"></canvas>
+        </div>
+        <div class="card chart-card">
+          <div class="card-title">SYSTEM METRICS</div>
+          <div class="sys-metric-row" id="sys-metrics"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OPTIMIZER PANEL -->
+    <div id="panel-optimizer" class="panel">
+      <div class="opt-left">
+        <div>
+          <div class="card-title">SELECT JUNCTION</div>
+          <div class="junc-list" id="junc-list"></div>
+        </div>
+        <div class="section-sep"></div>
+        <div>
+          <div class="card-title">SIGNAL CYCLE</div>
+          <div class="signal-grid" id="signal-grid">
+            <div class="sig-phase red" id="sig-N"><div class="sig-light"></div><div class="sig-dir">NORTH</div><div class="sig-time" id="sig-time-N">--s</div></div>
+            <div class="sig-phase red" id="sig-S"><div class="sig-light"></div><div class="sig-dir">SOUTH</div><div class="sig-time" id="sig-time-S">--s</div></div>
+            <div class="sig-phase red" id="sig-E"><div class="sig-light"></div><div class="sig-dir">EAST</div><div class="sig-time" id="sig-time-E">--s</div></div>
+            <div class="sig-phase red" id="sig-W"><div class="sig-light"></div><div class="sig-dir">WEST</div><div class="sig-time" id="sig-time-W">--s</div></div>
+          </div>
+          <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:10px;font-size:0.78rem" id="sim-btn" onclick="toggleSignalSim()">▶ Simulate</button>
+        </div>
+      </div>
+      <div class="opt-center">
+        <div class="card" style="padding:16px">
+          <div class="card-title" style="justify-content:space-between">
+            <span>TIMING COMPARISON — <span id="opt-jname">City Center</span></span>
+            <span class="badge-algo">Webster's Optimal</span>
+          </div>
+          <div class="opt-radar-wrap"><canvas id="opt-radar-canvas" height="250"></canvas></div>
+        </div>
+        <div class="card" style="padding:16px">
+          <div class="card-title">OPTIMIZATION RESULTS</div>
+          <div class="result-cards" id="result-cards"></div>
+          <div class="reco-box" id="reco-box" style="margin-top:12px">
+            <span>💡</span>
+            <span id="reco-text">Select a junction and run optimization to see recommendations.</span>
+          </div>
+        </div>
+      </div>
+      <div class="opt-right">
+        <div>
+          <div class="card-title">PHASE TIMINGS</div>
+          <table class="timing-tbl">
+            <thead><tr><th>DIR</th><th>CURRENT</th><th>OPTIMAL</th><th>Δ</th></tr></thead>
+            <tbody id="timing-tbody"></tbody>
+          </table>
+        </div>
+        <div class="section-sep"></div>
+        <div>
+          <div class="card-title">ALGORITHM</div>
+          <div class="algo-info-list" id="algo-info"></div>
+        </div>
+        <div class="section-sep"></div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="runOptimization()">🔄 Re-Optimize</button>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         ALTERNATE ROUTES PANEL
+    ══════════════════════════════════════ -->
+    <div id="panel-routes" class="panel">
+      <!-- Sidebar -->
+      <div class="routes-sidebar">
+        <div style="padding:14px;border-bottom:1px solid var(--border);background:var(--bg1)">
+          <div class="card-title" style="margin-bottom:0">ROUTE FINDER</div>
+        </div>
+        <div class="routes-sidebar-inner">
+
+          <!-- Origin -->
+          <div class="node-select-group">
+            <div class="node-select-label">📍 Origin</div>
+            <select class="node-select" id="route-origin">
+              <option value="">Select start node...</option>
+            </select>
+          </div>
+
+          <button class="route-swap-btn" onclick="swapRouteNodes()" title="Swap Origin ↔ Destination">⇅</button>
+
+          <!-- Destination -->
+          <div class="node-select-group">
+            <div class="node-select-label">🏁 Destination</div>
+            <select class="node-select" id="route-dest">
+              <option value="">Select end node...</option>
+            </select>
+          </div>
+
+          <!-- Time -->
+          <div class="time-control-mini">
+            <div class="node-select-label">⏱ Simulate Hour</div>
+            <div class="slider-row">
+              <input type="range" id="route-hour-slider" min="0" max="23" value="8" style="flex:1">
+              <span class="hour-pill" id="route-hour-pill" style="margin-left:8px">08:00</span>
+            </div>
+          </div>
+
+          <!-- Find button -->
+          <button class="btn find-routes-btn" onclick="findAlternateRoutes()">🔀 Find Alternate Routes</button>
+
+          <div class="section-sep"></div>
+
+          <!-- Route cards -->
+          <div id="route-results">
+            <div class="routes-placeholder">
+              <div class="routes-placeholder-icon">🗺️</div>
+              <div>Select origin &amp; destination, then click <strong style="color:var(--c1)">Find Alternate Routes</strong></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Map area -->
+      <div class="routes-map-wrap">
+        <div id="routes-leaflet-map"></div>
+
+        <!-- Legend -->
+        <div id="routes-legend">
+          <div class="rl-title">ROUTE LEGEND</div>
+          <div class="rl-item"><div class="rl-line" style="background:#00ff88;box-shadow:0 0 6px #00ff88"></div><span class="rl-lbl">Fastest Route</span></div>
+          <div class="rl-item"><div class="rl-line" style="background:#00e5ff;box-shadow:0 0 6px #00e5ff"></div><span class="rl-lbl">Alternate Route</span></div>
+          <div class="rl-item"><div class="rl-line" style="background:#ffd60a;box-shadow:0 0 6px #ffd60a"></div><span class="rl-lbl">Slower Route</span></div>
+          <div class="rl-item"><div class="rl-line" style="background:#ff3b5c;box-shadow:0 0 6px #ff3b5c"></div><span class="rl-lbl">Congested Route</span></div>
+          <div class="rl-item"><div class="rl-line" style="background:#3a5570;border-top:1px dashed #3a5570"></div><span class="rl-lbl">City Network</span></div>
+        </div>
+
+        <!-- Route detail drawer -->
+        <div id="route-detail-drawer">
+          <div class="rdd-header">
+            <div class="rdd-title" id="rdd-title">Route Details</div>
+            <button class="close-x" onclick="closeRouteDrawer()">✕</button>
+          </div>
+          <div class="rdd-metrics" id="rdd-metrics"></div>
+          <div style="font-family:var(--font-mono);font-size:0.6rem;letter-spacing:2px;color:var(--text3);margin-bottom:8px">SEGMENT BREAKDOWN</div>
+          <div class="rdd-hops" id="rdd-hops"></div>
+        </div>
+
+        <!-- Bottom compare bar -->
+        <div id="route-compare-bar">
+          <div class="rcb-title">COMPARING</div>
+          <div class="rcb-routes" id="rcb-routes"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIVE FEED PANEL -->
+    <div id="panel-live" class="panel">
+      <div class="live-toolbar">
+        <div class="lt-status">
+          <div class="lt-conn" id="lt-conn"></div>
+          <span id="lt-status-text">DISCONNECTED</span>
+          <span style="font-family:var(--font-mono);font-size:0.62rem;color:var(--text4)" id="lt-tick"></span>
+        </div>
+        <div class="lt-stats">
+          <div class="lt-stat">Hour: <strong id="lt-hour">--:--</strong></div>
+          <div class="lt-stat">City Avg: <strong id="lt-avg" style="color:var(--c6)">--%</strong></div>
+          <div class="lt-stat">Roads: <strong id="lt-roads">0</strong></div>
+        </div>
+        <div class="lt-actions">
+          <button class="btn btn-primary" id="feed-connect-btn" onclick="toggleFeedConnection()">⚡ Start Feed</button>
+          <button class="btn btn-ghost" onclick="clearFeedLog()">Clear Log</button>
+        </div>
+      </div>
+      <div class="live-body">
+        <div class="live-grid-panel">
+          <div class="card-title" style="margin-bottom:12px">REAL-TIME TELEMETRY</div>
+          <div class="live-grid" id="live-grid">
+            <div class="live-empty">
+              <div style="font-size:2rem;margin-bottom:8px">📡</div>
+              <div>Click "Start Feed" to begin receiving live data</div>
+            </div>
+          </div>
+        </div>
+        <div class="live-log-panel">
+          <div class="card-title">EVENT LOG</div>
+          <div class="log-scroll" id="log-scroll">
+            <div class="log-empty">Waiting for events...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+'use strict';
+
+/* ═══════════════════════════════════════════════════════
+   DATA MODEL
+   ═══════════════════════════════════════════════════════ */
+const NODES = {
+  J1:  { lat:12.9716, lng:77.5946, name:"City Center" },
+  J2:  { lat:12.9800, lng:77.6100, name:"Indiranagar" },
+  J3:  { lat:12.9600, lng:77.6200, name:"Koramangala" },
+  J4:  { lat:12.9900, lng:77.5800, name:"Malleshwaram" },
+  J5:  { lat:12.9500, lng:77.5700, name:"Jayanagar" },
+  J6:  { lat:13.0000, lng:77.6000, name:"Hebbal" },
+  J7:  { lat:12.9400, lng:77.6300, name:"BTM Layout" },
+  J8:  { lat:12.9700, lng:77.5600, name:"Rajajinagar" },
+  J9:  { lat:13.0100, lng:77.5500, name:"Yeshwanthpur" },
+  J10: { lat:12.9300, lng:77.5800, name:"Banashankari" },
+};
+
+const EDGES = [
+  { id:"NH48_1",   from:"J1", to:"J6",  type:"highway",  name:"National Hwy 48 N",   length:2.4 },
+  { id:"NH48_2",   from:"J6", to:"J9",  type:"highway",  name:"National Hwy 48 NW",  length:1.8 },
+  { id:"MG_ROAD",  from:"J1", to:"J2",  type:"arterial", name:"MG Road",             length:3.1 },
+  { id:"RING_N",   from:"J4", to:"J6",  type:"ring",     name:"Ring Road North",     length:4.2 },
+  { id:"RING_S",   from:"J5", to:"J7",  type:"ring",     name:"Ring Road South",     length:3.8 },
+  { id:"INNER_E",  from:"J2", to:"J3",  type:"arterial", name:"Inner Ring East",     length:2.0 },
+  { id:"INNER_W",  from:"J4", to:"J8",  type:"arterial", name:"Inner Ring West",     length:1.9 },
+  { id:"CBD_1",    from:"J1", to:"J4",  type:"local",    name:"CBD Corridor 1",      length:0.8 },
+  { id:"CBD_2",    from:"J1", to:"J5",  type:"local",    name:"CBD Corridor 2",      length:0.7 },
+  { id:"CBD_3",    from:"J2", to:"J6",  type:"local",    name:"CBD Connector",       length:1.1 },
+  { id:"BYPASS_1", from:"J8", to:"J9",  type:"bypass",   name:"Western Bypass",      length:5.6 },
+  { id:"BYPASS_2", from:"J7", to:"J10", type:"bypass",   name:"Southern Bypass",     length:4.9 },
+  // Extra edges to create more route diversity
+  { id:"CROSS_1",  from:"J3", to:"J7",  type:"local",    name:"Koramangala-BTM",     length:1.5 },
+  { id:"CROSS_2",  from:"J4", to:"J1",  type:"arterial", name:"Malleshwaram-City",   length:0.9 },
+  { id:"CROSS_3",  from:"J5", to:"J10", type:"local",    name:"Jayanagar-Banashankari", length:1.2 },
+  { id:"CROSS_4",  from:"J2", to:"J1",  type:"arterial", name:"Indiranagar-CBD",     length:3.1 },
+  { id:"CROSS_5",  from:"J8", to:"J4",  type:"local",    name:"Rajajinagar-Malles.", length:1.3 },
+  { id:"CROSS_6",  from:"J9", to:"J6",  type:"highway",  name:"Yeshwanthpur-Hebbal", length:2.0 },
+  { id:"CROSS_7",  from:"J6", to:"J4",  type:"ring",     name:"Hebbal-Malleshwaram", length:3.1 },
+  { id:"CROSS_8",  from:"J3", to:"J2",  type:"arterial", name:"Koramangala-Indiranagar", length:2.8 },
+];
+
+const PROFILES = {
+  highway: [10,8,6,5,6,12,35,72,85,65,50,55,60,55,50,60,75,88,80,65,50,35,22,14],
+  arterial:[15,10,8,6,8,18,45,80,90,70,58,60,65,60,56,65,80,92,85,70,55,40,28,18],
+  ring:    [12,9,7,5,7,15,40,75,88,68,54,57,62,57,52,62,77,90,82,67,52,37,25,15],
+  local:   [20,15,10,8,10,22,50,85,88,72,65,68,72,68,63,70,82,88,80,72,60,48,35,24],
+  bypass:  [8,6,5,4,5,10,28,60,72,55,42,44,48,44,40,48,62,75,68,55,42,30,18,11],
+};
+const DAY_MULT = [1.05,1.0,1.0,1.0,1.1,0.85,0.70];
+
+const JUNCTIONS = [
+  { id:"J1", name:"City Center",    cycle:120, volumes:{N:350,S:280,E:420,W:310} },
+  { id:"J2", name:"Indiranagar",    cycle:90,  volumes:{N:200,S:180,E:380,W:290} },
+  { id:"J3", name:"Koramangala",    cycle:100, volumes:{N:150,S:160,E:240,W:200} },
+  { id:"J4", name:"Malleshwaram",   cycle:110, volumes:{N:280,S:300,E:190,W:220} },
+  { id:"J5", name:"Jayanagar",      cycle:90,  volumes:{N:180,S:160,E:140,W:170} },
+  { id:"J6", name:"Hebbal",         cycle:130, volumes:{N:450,S:400,E:300,W:280} },
+];
+
+/* ═══════════════════════════════════════════════════════
+   TRAFFIC ENGINE
+   ═══════════════════════════════════════════════════════ */
+function seededRandom(seed) {
+  const x = Math.sin(seed) * 10000;
+  return x - Math.floor(x);
+}
+
+function predictCongestion(edgeId, hour, dayOfWeek = 1) {
+  const edge = EDGES.find(e => e.id === edgeId);
+  const type = edge ? edge.type : 'arterial';
+  const profile = PROFILES[type] || PROFILES.arterial;
+  const base = profile[hour % 24];
+  const dayAdj = DAY_MULT[dayOfWeek % 7];
+  const seed = edgeId.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+  const noise = (seededRandom(seed + hour * 31 + dayOfWeek * 7) - 0.5) * 16;
+  const congestion = Math.max(0, Math.min(100, base * dayAdj + noise));
+  const speedLimits = { highway:80, arterial:60, ring:70, local:40, bypass:80 };
+  const limit = speedLimits[type] || 50;
+  const speedFactor = Math.max(0.1, 1 - Math.pow(congestion/100, 1.4));
+  const speed = limit * speedFactor;
+  const len = edge ? edge.length : 1.5;
+  const travelTime = (len / Math.max(speed, 1)) * 60;
+  const confidence = Math.max(0.75, 0.92 - Math.abs(hour - 8) * 0.005);
+  const level = congestion < 25 ? 'FREE FLOW' : congestion < 45 ? 'LIGHT' : congestion < 65 ? 'MODERATE' : congestion < 80 ? 'HEAVY' : 'SEVERE';
+  return { congestion: +congestion.toFixed(2), level, speed: +speed.toFixed(1), travelTime: +travelTime.toFixed(2), confidence: +confidence.toFixed(3) };
+}
+
+function getCityAvg(hour) {
+  const vals = EDGES.map(e => predictCongestion(e.id, hour).congestion);
+  return +(vals.reduce((a,b) => a+b, 0) / vals.length).toFixed(1);
+}
+
+function getCongColor(pct) {
+  if (pct < 25) return '#00ff88';
+  if (pct < 45) return '#80ff44';
+  if (pct < 65) return '#ffd60a';
+  if (pct < 80) return '#ff6b35';
+  return '#ff3b5c';
+}
+
+function websterOptimize(volumes, cycleLen = 120) {
+  const dirs = Object.keys(volumes);
+  const sat = 1800, lostPerPhase = 4;
+  const L = lostPerPhase * dirs.length;
+  const flowRatios = {};
+  dirs.forEach(d => { flowRatios[d] = volumes[d] / sat; });
+  let Y = dirs.reduce((s, d) => s + flowRatios[d], 0);
+  if (Y >= 1) Y = 0.9;
+  const C_opt = Math.max(60, Math.min(180, (1.5 * L + 5) / (1 - Y)));
+  const Teff = C_opt - L;
+  const greens = {};
+  dirs.forEach(d => { greens[d] = Math.max(10, Math.round((flowRatios[d] / Math.max(Y, 0.001)) * Teff)); });
+  return { cycle: Math.round(C_opt), greens };
+}
+
+function computeDelay(timings, volumes) {
+  const dirs = Object.keys(timings);
+  const cycle = dirs.reduce((s, d) => s + timings[d], 0) + dirs.length * 4;
+  let total = 0, count = 0;
+  dirs.forEach(d => {
+    const g = timings[d] || 30, q = (volumes[d] || 100) / 3600, s = 1800 / 3600;
+    const gRatio = g / Math.max(cycle, 1), qRatio = Math.min(q / s, 0.95);
+    const denom = 2 * (1 - qRatio);
+    if (denom <= 0) return;
+    total += cycle * Math.pow(1 - gRatio, 2) / denom;
+    count++;
+  });
+  return count ? total / count : 40;
+}
+
+/* ═══════════════════════════════════════════════════════
+   DIJKSTRA / k-SHORTEST PATHS (Yen's-style)
+   ═══════════════════════════════════════════════════════ */
+function buildAdjacency(hour) {
+  const adj = {};
+  Object.keys(NODES).forEach(n => { adj[n] = []; });
+  EDGES.forEach(edge => {
+    const pred = predictCongestion(edge.id, hour);
+    // bidirectional
+    adj[edge.from].push({ to:edge.to, edgeId:edge.id, cost:pred.travelTime, congestion:pred.congestion, speed:pred.speed });
+    adj[edge.to].push({ to:edge.from, edgeId:edge.id, cost:pred.travelTime, congestion:pred.congestion, speed:pred.speed });
+  });
+  return adj;
+}
+
+function dijkstra(adj, start, end) {
+  const dist = {}, prev = {}, prevEdge = {};
+  const pq = [];
+  Object.keys(adj).forEach(n => { dist[n] = Infinity; });
+  dist[start] = 0;
+  pq.push({ node:start, cost:0 });
+
+  while (pq.length) {
+    pq.sort((a,b) => a.cost - b.cost);
+    const { node, cost } = pq.shift();
+    if (cost > dist[node]) continue;
+    if (node === end) break;
+    (adj[node] || []).forEach(({ to, edgeId, cost:edgeCost }) => {
+      const newCost = dist[node] + edgeCost;
+      if (newCost < dist[to]) {
+        dist[to] = newCost;
+        prev[to] = node;
+        prevEdge[to] = edgeId;
+        pq.push({ node:to, cost:newCost });
+      }
+    });
+  }
+  if (dist[end] === Infinity) return null;
+  // Reconstruct path
+  const path = [], edges = [];
+  let cur = end;
+  while (cur !== start) {
+    path.unshift(cur);
+    edges.unshift(prevEdge[cur]);
+    cur = prev[cur];
+  }
+  path.unshift(start);
+  return { nodes: path, edges, totalTime: dist[end] };
+}
+
+// Simple k-shortest paths using detour heuristic
+function kShortestPaths(start, end, hour, k = 4) {
+  const adj = buildAdjacency(hour);
+  const paths = [];
+  const seen = new Set();
+
+  // Path 1: fastest (Dijkstra)
+  const p1 = dijkstra(adj, start, end);
+  if (!p1) return [];
+  paths.push(p1);
+  seen.add(p1.edges.join(','));
+
+  // Generate alternates by penalizing edges from previous paths
+  for (let attempt = 0; attempt < 20 && paths.length < k; attempt++) {
+    const adjMod = JSON.parse(JSON.stringify(adj));
+    // Penalize random subset of edges from found paths
+    paths.forEach(p => {
+      p.edges.forEach(eid => {
+        const penalty = 1.5 + Math.random() * 3;
+        Object.keys(adjMod).forEach(from => {
+          adjMod[from] = adjMod[from].map(e => e.edgeId === eid ? {...e, cost: e.cost * penalty} : e);
+        });
+      });
+    });
+    const pN = dijkstra(adjMod, start, end);
+    if (!pN) continue;
+    const key = pN.edges.join(',');
+    if (seen.has(key)) continue;
+    // Reconstruct real cost using original adj
+    let realTime = 0;
+    pN.edges.forEach(eid => {
+      const pred = predictCongestion(eid, hour);
+      realTime += pred.travelTime;
+    });
+    pN.totalTime = realTime;
+    seen.add(key);
+    paths.push(pN);
+  }
+
+  // Sort by real travel time
+  paths.sort((a,b) => a.totalTime - b.totalTime);
+  return paths.slice(0, k);
+}
+
+function routeInfo(path, hour) {
+  let totalTime = 0, totalDist = 0, totalCong = 0;
+  const segments = [];
+  path.edges.forEach(eid => {
+    const edge = EDGES.find(e => e.id === eid);
+    const pred = predictCongestion(eid, hour);
+    totalTime += pred.travelTime;
+    totalDist += edge ? edge.length : 0;
+    totalCong += pred.congestion;
+    segments.push({ edge, pred });
+  });
+  const avgCong = path.edges.length ? totalCong / path.edges.length : 0;
+  return { totalTime, totalDist, avgCong, segments };
+}
+
+/* ═══════════════════════════════════════════════════════
+   STATE
+   ═══════════════════════════════════════════════════════ */
+let currentHour = new Date().getHours();
+let isLiveMode = false, liveInterval = null;
+let feedInterval = null, feedTick = 0, feedRunning = false;
+let sigSimRunning = false, sigSimInterval = null, sigPhaseIdx = 0;
+let currentOptJunction = JUNCTIONS[0], currentOptResult = null;
+let radarChart = null, trendChart = null, compareChart = null;
+let mapInstance = null, mapPolylines = {}, selectedEdgeId = null;
+// Routes
+let routesMapInstance = null;
+let routePolylines = [];
+let currentRoutePaths = [];
+let selectedRouteIdx = -1;
+
+/* ═══════════════════════════════════════════════════════
+   NAV
+   ═══════════════════════════════════════════════════════ */
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.tab;
+    document.getElementById(`panel-${tab}`).classList.add('active');
+    if (tab === 'dashboard') initDashboard();
+    if (tab === 'optimizer') initOptimizer();
+    if (tab === 'map') { setTimeout(() => mapInstance && mapInstance.invalidateSize(), 100); }
+    if (tab === 'routes') { setTimeout(() => { initRoutesMap(); }, 100); }
+  });
+});
+
+/* ═══════════════════════════════════════════════════════
+   CLOCK
+   ═══════════════════════════════════════════════════════ */
+function updateClock() {
+  const now = new Date();
+  document.getElementById('chip-time').textContent =
+    '🕐 ' + now.toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+}
+setInterval(updateClock, 1000); updateClock();
+
+/* ═══════════════════════════════════════════════════════
+   MAIN MAP
+   ═══════════════════════════════════════════════════════ */
+function initMap() {
+  const map = L.map('leaflet-map', { center:[12.9716,77.5946], zoom:13, zoomControl:false });
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution:'© OpenStreetMap © CARTO', maxZoom:19 }).addTo(map);
+  L.control.zoom({ position:'bottomright' }).addTo(map);
+  mapInstance = map;
+  Object.entries(NODES).forEach(([id, n]) => {
+    const circle = L.circleMarker([n.lat,n.lng], { radius:7, color:'#00e5ff', fillColor:'#0c1220', fillOpacity:1, weight:2 }).addTo(map);
+    circle.bindTooltip(`<b>${n.name}</b><br><span style="color:#7a9bbf">${id}</span>`, { permanent:false, direction:'top' });
+  });
+  updateMapForHour();
+}
+
+function updateMapForHour() {
+  const h = parseInt(document.getElementById('hour-slider').value);
+  currentHour = h;
+  document.getElementById('hour-pill').textContent = String(h).padStart(2,'0') + ':00';
+  let sum = 0;
+  EDGES.forEach(edge => {
+    const pred = predictCongestion(edge.id, h);
+    sum += pred.congestion;
+    drawEdge(edge, pred);
+  });
+  const avg = (sum / EDGES.length).toFixed(1);
+  const avgEl = document.getElementById('city-avg-num');
+  avgEl.textContent = avg + '%'; avgEl.style.color = getCongColor(+avg);
+  updateRoadList(h);
+}
+
+function drawEdge(edge, pred) {
+  const color = getCongColor(pred.congestion);
+  const from = NODES[edge.from], to = NODES[edge.to];
+  const weight = { highway:8, arterial:6, ring:6, local:4, bypass:5 }[edge.type] || 5;
+  if (mapPolylines[edge.id]) { mapPolylines[edge.id].glow.remove(); mapPolylines[edge.id].line.remove(); }
+  const glow = L.polyline([[from.lat,from.lng],[to.lat,to.lng]], { color, weight:weight+5, opacity:0.12 }).addTo(mapInstance);
+  const line = L.polyline([[from.lat,from.lng],[to.lat,to.lng]], { color, weight, opacity:0.9, dashArray:edge.type==='bypass'?'8,4':null }).addTo(mapInstance);
+  line.on('click', () => showRoadDetail(edge, pred));
+  line.on('mouseover', function() { this.setStyle({ opacity:1, weight:weight+2 }); });
+  line.on('mouseout',  function() { this.setStyle({ opacity:0.9, weight }); });
+  line.bindPopup(`<b style="color:${color}">${edge.name}</b><br>Congestion: <b style="color:${color}">${pred.congestion.toFixed(1)}%</b><br>Speed: ${pred.speed} km/h | ${pred.level}`, { maxWidth:200 });
+  mapPolylines[edge.id] = { glow, line, pred };
+}
+
+function updateRoadList(h) {
+  const list = document.getElementById('road-list');
+  list.innerHTML = '';
+  const sorted = [...EDGES].sort((a,b) => predictCongestion(b.id,h).congestion - predictCongestion(a.id,h).congestion);
+  sorted.forEach(edge => {
+    const pred = predictCongestion(edge.id, h);
+    const color = getCongColor(pred.congestion);
+    const div = document.createElement('div');
+    div.className = 'road-item' + (selectedEdgeId === edge.id ? ' selected' : '');
+    div.innerHTML = `<div class="ri-name">${edge.name}</div><div class="ri-bar-row"><div class="ri-track"><div class="ri-fill" style="width:${pred.congestion}%;background:${color};box-shadow:0 0 6px ${color}60"></div></div><span class="ri-pct" style="color:${color}">${pred.congestion.toFixed(0)}%</span></div>`;
+    div.onclick = () => showRoadDetail(edge, pred);
+    list.appendChild(div);
+  });
+}
+
+function showRoadDetail(edge, pred) {
+  selectedEdgeId = edge.id;
+  document.getElementById('road-detail').classList.add('open');
+  document.getElementById('rd-name').textContent = edge.name;
+  document.getElementById('rd-type').textContent = edge.type.toUpperCase() + ' • ' + edge.from + ' → ' + edge.to;
+  const color = getCongColor(pred.congestion);
+  const congEl = document.getElementById('rd-cong');
+  congEl.textContent = pred.congestion.toFixed(1) + '%'; congEl.style.color = color;
+  document.getElementById('rd-speed').textContent = pred.speed + ' km/h'; document.getElementById('rd-speed').style.color = color;
+  document.getElementById('rd-time').textContent = pred.travelTime.toFixed(1) + ' min';
+  document.getElementById('rd-level').textContent = pred.level; document.getElementById('rd-level').style.color = color;
+  document.getElementById('rd-conf').textContent = (pred.confidence * 100).toFixed(0) + '%';
+}
+
+function closeRoadDetail() { document.getElementById('road-detail').classList.remove('open'); selectedEdgeId = null; }
+
+document.getElementById('hour-slider').addEventListener('input', function() { if (!isLiveMode) updateMapForHour(); });
+
+function toggleLiveMode() {
+  if (isLiveMode) {
+    clearInterval(liveInterval); isLiveMode = false;
+    document.getElementById('live-toggle').textContent = '▶ Live'; document.getElementById('live-toggle').className = 'btn btn-primary';
+    document.getElementById('map-live-badge').classList.remove('show'); document.getElementById('hour-slider').disabled = false;
+  } else {
+    isLiveMode = true;
+    document.getElementById('live-toggle').textContent = '⏹ Stop'; document.getElementById('live-toggle').className = 'btn btn-red';
+    document.getElementById('map-live-badge').classList.add('show'); document.getElementById('hour-slider').disabled = true;
+    liveInterval = setInterval(() => {
+      const h = new Date().getHours();
+      document.getElementById('hour-slider').value = h; currentHour = h; updateMapForHour();
+      EDGES.forEach(edge => {
+        const pred = predictCongestion(edge.id, h);
+        const fluc = (Math.random()-0.5)*4;
+        pred.congestion = Math.max(0, Math.min(100, pred.congestion+fluc));
+        const color = getCongColor(pred.congestion);
+        if (mapPolylines[edge.id]) { mapPolylines[edge.id].line.setStyle({color}); mapPolylines[edge.id].glow.setStyle({color}); }
+      });
+    }, 3000);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   DASHBOARD
+   ═══════════════════════════════════════════════════════ */
+function initDashboard() {
+  renderKPIs(); renderTrendChart(); renderCompareChart(); renderTopList(); renderSysMetrics();
+}
+function renderKPIs() {
+  const kpis = [
+    {icon:'🎯',val:'87.4%', lbl:'Prediction Accuracy', color:'#00e5ff',w:87.4,badge:'ML MODEL'},
+    {icon:'⏱️',val:'23.8%', lbl:'Travel Time Saved',  color:'#00ff88',w:23.8,badge:'VS BASELINE'},
+    {icon:'⚡',val:'78.2',  lbl:'System Efficiency',   color:'#ffd60a',w:78.2,badge:'/100 SCORE'},
+    {icon:'🚗',val:'14,823',lbl:'Vehicles Tracked',    color:'#ff6b35',w:100, badge:'ACTIVE'},
+  ];
+  document.getElementById('kpi-row').innerHTML = kpis.map((k,i) => `<div class="card kpi-card" style="animation-delay:${i*0.09}s"><div class="kpi-top"><span class="kpi-icon">${k.icon}</span><span class="kpi-badge" style="background:rgba(0,229,255,0.08);color:var(--text3);border:1px solid var(--border)">${k.badge}</span></div><div class="kpi-val" style="color:${k.color}">${k.val}</div><div class="kpi-lbl">${k.lbl}</div><div class="kpi-bar"><div class="kpi-bar-fill" style="width:${k.w}%;background:${k.color}"></div></div></div>`).join('');
+}
+function renderTrendChart() {
+  const ctx = document.getElementById('chart-trend').getContext('2d');
+  if (trendChart) trendChart.destroy();
+  const labels = Array.from({length:24},(_,h)=>String(h).padStart(2,'0')+':00');
+  const data = labels.map((_,h)=>getCityAvg(h));
+  trendChart = new Chart(ctx,{type:'line',data:{labels,datasets:[{label:'City Avg Congestion',data,borderColor:'#00e5ff',borderWidth:2,backgroundColor:(ctx)=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,200);g.addColorStop(0,'rgba(0,229,255,0.25)');g.addColorStop(1,'rgba(0,229,255,0.02)');return g;},fill:true,tension:0.4,pointRadius:0,pointHoverRadius:5,pointHoverBackgroundColor:'#00e5ff'}]},options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{display:false},tooltip:{backgroundColor:'#111926',borderColor:'#1c2d45',borderWidth:1,titleColor:'#7a9bbf',bodyColor:'#cce0f4',titleFont:{family:'Share Tech Mono'},bodyFont:{family:'Share Tech Mono'}}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#3a5570',font:{family:'Share Tech Mono',size:10},maxTicksLimit:8}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#3a5570',font:{family:'Share Tech Mono',size:10}},min:0,max:100}}}});
+}
+function renderCompareChart() {
+  const ctx = document.getElementById('chart-compare').getContext('2d');
+  if (compareChart) compareChart.destroy();
+  const labels = Array.from({length:24},(_,h)=>String(h).padStart(2,'0')+':00');
+  compareChart = new Chart(ctx,{type:'line',data:{labels,datasets:[
+    {label:'City Avg', data:labels.map((_,h)=>getCityAvg(h)),                             borderColor:'#00e5ff',borderWidth:2,tension:0.4,pointRadius:0,fill:false},
+    {label:'MG Road',  data:labels.map((_,h)=>predictCongestion('MG_ROAD',h).congestion), borderColor:'#ff6b35',borderWidth:1.5,tension:0.4,pointRadius:0,fill:false,borderDash:[5,3]},
+    {label:'NH48',     data:labels.map((_,h)=>predictCongestion('NH48_1',h).congestion),  borderColor:'#ffd60a',borderWidth:1.5,tension:0.4,pointRadius:0,fill:false,borderDash:[5,3]},
+    {label:'CBD',      data:labels.map((_,h)=>predictCongestion('CBD_1',h).congestion),   borderColor:'#7c3aed',borderWidth:1.5,tension:0.4,pointRadius:0,fill:false,borderDash:[5,3]},
+  ]},options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{display:false},tooltip:{backgroundColor:'#111926',borderColor:'#1c2d45',borderWidth:1,titleColor:'#7a9bbf',bodyColor:'#cce0f4',titleFont:{family:'Share Tech Mono'},bodyFont:{family:'Share Tech Mono'}}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#3a5570',font:{family:'Share Tech Mono',size:10},maxTicksLimit:8}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#3a5570',font:{family:'Share Tech Mono',size:10}},min:0,max:100}}}});
+}
+function renderTopList() {
+  const h = 8;
+  const sorted = [...EDGES].map(e=>({...e,congestion:predictCongestion(e.id,h).congestion})).sort((a,b)=>b.congestion-a.congestion).slice(0,5);
+  document.getElementById('top-list').innerHTML = sorted.map((r,i)=>{
+    const color=getCongColor(r.congestion);
+    return `<div class="tl-row"><span class="tl-rank">${i+1}</span><div class="tl-info"><div class="tl-name">${r.name}</div><div class="tl-sub">${NODES[r.from]?.name} → ${NODES[r.to]?.name}</div></div><div class="tl-right"><div class="tl-bar-track"><div class="tl-bar-fill" style="width:${r.congestion}%;background:${color}"></div></div><span class="tl-pct" style="color:${color}">${r.congestion.toFixed(0)}%</span></div></div>`;
+  }).join('');
+}
+function renderSysMetrics() {
+  const items = [
+    {lbl:'OPTIMIZED JUNCTIONS',val:'38 / 42',pct:90,color:'#00ff88'},
+    {lbl:'IMPROVEMENT VS BASELINE',val:'+19.3%',pct:58,color:'#00e5ff'},
+    {lbl:'PEAK HOUR',val:'08:00 AM',pct:null,color:'#ff6b35'},
+    {lbl:'CURRENT CITY AVG',val:getCityAvg(new Date().getHours())+'%',pct:null,color:'#ffd60a'},
+  ];
+  document.getElementById('sys-metrics').innerHTML = items.map(it=>`<div class="sm-item"><div class="sm-top"><span class="sm-lbl">${it.lbl}</span><span class="sm-val" style="color:${it.color}">${it.val}</span></div>${it.pct!==null?`<div class="sm-track"><div class="sm-fill" style="width:${it.pct}%;background:${it.color}"></div></div>`:''}</div>`).join('');
+}
+
+/* ═══════════════════════════════════════════════════════
+   OPTIMIZER
+   ═══════════════════════════════════════════════════════ */
+function initOptimizer() { renderJunctionList(); runOptimization(); }
+function renderJunctionList() {
+  document.getElementById('junc-list').innerHTML = JUNCTIONS.map(j=>`<button class="junc-btn ${j.id===currentOptJunction.id?'active':''}" onclick="selectJunction('${j.id}')"><span class="jb-id">${j.id}</span><span class="jb-name">${j.name}</span><div class="jb-dot"></div></button>`).join('');
+}
+function selectJunction(id) { currentOptJunction = JUNCTIONS.find(j=>j.id===id); renderJunctionList(); runOptimization(); }
+function runOptimization() {
+  if (!currentOptJunction) return;
+  const j = currentOptJunction;
+  document.getElementById('opt-jname').textContent = j.name;
+  const scaleFactors = [0.3,0.2,0.15,0.1,0.15,0.4,0.8,1.0,0.9,0.7,0.6,0.65,0.7,0.65,0.6,0.7,0.85,1.0,0.9,0.75,0.6,0.5,0.4,0.35];
+  const sf = scaleFactors[currentHour];
+  const volumes = {};
+  Object.entries(j.volumes).forEach(([d,v])=>{ volumes[d]=Math.max(10,Math.round(v*sf*(0.9+Math.random()*0.2))); });
+  const opt = websterOptimize(volumes,j.cycle);
+  const dirs = Object.keys(volumes);
+  const currentTimings = {};
+  dirs.forEach(d=>{ currentTimings[d]=Math.round(j.cycle/dirs.length)-4; });
+  const curDelay = computeDelay(currentTimings,volumes);
+  const optDelay = computeDelay(opt.greens,volumes);
+  const delayRed = Math.max(0,(curDelay-optDelay)/curDelay*100);
+  const throughput = delayRed*0.6;
+  currentOptResult = {junc:j,volumes,currentTimings,opt,curDelay,optDelay,delayRed,throughput};
+  renderRadarChart(currentTimings,opt.greens);
+  renderResultCards(delayRed,throughput,opt.cycle,curDelay,optDelay);
+  renderTimingTable(currentTimings,opt.greens);
+  renderAlgoInfo(opt,j);
+  updateSignalDisplay(opt.greens);
+  const maxDir = Object.entries(opt.greens).sort((a,b)=>b[1]-a[1])[0][0];
+  const dirNames = {N:'North',S:'South',E:'East',W:'West'};
+  const reco = delayRed>25?`High Impact: Prioritize ${dirNames[maxDir]}-bound with ${opt.greens[maxDir]}s green phase. Expected ${delayRed.toFixed(0)}% delay reduction.`:delayRed>10?`Moderate Gain: Rebalance to extend ${dirNames[maxDir]} phase to ${opt.greens[maxDir]}s. Improves flow by ${delayRed.toFixed(0)}%.`:`Current timings near-optimal. Minor rebalancing of ${delayRed.toFixed(0)}% efficiency gain possible.`;
+  document.getElementById('reco-text').textContent = reco;
+}
+function renderRadarChart(current,optimized) {
+  const ctx = document.getElementById('opt-radar-canvas').getContext('2d');
+  if (radarChart) radarChart.destroy();
+  const dirs = Object.keys(current);
+  const labels = dirs.map(d=>({N:'North',S:'South',E:'East',W:'West'}[d]||d));
+  radarChart = new Chart(ctx,{type:'radar',data:{labels,datasets:[{label:'Current',data:dirs.map(d=>current[d]),borderColor:'#ff6b35',backgroundColor:'rgba(255,107,53,0.12)',borderWidth:2,pointBackgroundColor:'#ff6b35'},{label:'Optimized',data:dirs.map(d=>optimized[d]),borderColor:'#00e5ff',backgroundColor:'rgba(0,229,255,0.15)',borderWidth:2,pointBackgroundColor:'#00e5ff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#7a9bbf',font:{family:'Share Tech Mono',size:11}}},tooltip:{backgroundColor:'#111926',borderColor:'#1c2d45',borderWidth:1,titleColor:'#7a9bbf',bodyColor:'#cce0f4',titleFont:{family:'Share Tech Mono'},bodyFont:{family:'Share Tech Mono'}}},scales:{r:{grid:{color:'rgba(255,255,255,0.06)'},angleLines:{color:'rgba(255,255,255,0.06)'},ticks:{color:'#3a5570',backdropColor:'transparent',font:{family:'Share Tech Mono',size:9}},pointLabels:{color:'#7a9bbf',font:{family:'Share Tech Mono',size:11}}}}}});
+}
+function renderResultCards(delayRed,throughput,cycle,curDelay,optDelay) {
+  const impColor = delayRed>20?'#00ff88':delayRed>10?'#ffd60a':'#ff6b35';
+  document.getElementById('result-cards').innerHTML = [{val:`-${delayRed.toFixed(1)}%`,lbl:'Delay Reduction',color:impColor,hi:true},{val:`+${throughput.toFixed(1)}%`,lbl:'Throughput',color:'#00ff88'},{val:`${cycle}s`,lbl:'Optimal Cycle',color:'#ffd60a'},{val:`${curDelay.toFixed(0)}→${optDelay.toFixed(0)}s`,lbl:'Avg Delay',color:'#cce0f4'}].map(c=>`<div class="rc ${c.hi?'highlight':''}"><div class="rc-val" style="color:${c.color}">${c.val}</div><div class="rc-lbl">${c.lbl}</div></div>`).join('');
+}
+function renderTimingTable(current,optimized) {
+  const dirs = {N:'North',S:'South',E:'East',W:'West'};
+  document.getElementById('timing-tbody').innerHTML = Object.entries(optimized).map(([d,opt])=>{const cur=current[d]||30;const delta=opt-cur;return `<tr><td class="td-dir">${dirs[d]||d}</td><td class="td-cur">${cur}s</td><td class="td-opt">${opt}s</td><td class="${delta>0?'td-pos':delta<0?'td-neg':''}">${delta>0?'+':''}${delta}s</td></tr>`;}).join('');
+}
+function renderAlgoInfo(opt,j) {
+  document.getElementById('algo-info').innerHTML = [{k:'Method',v:"Webster's Optimal"},{k:'Junction',v:j.id+' — '+j.name},{k:'Cycle',v:opt.cycle+'s'},{k:'Phases',v:'4 (N/S/E/W)'},{k:'Lost Time',v:'4s per phase'}].map(r=>`<div class="ai-row"><span class="ai-key">${r.k}</span><span class="ai-val">${r.v}</span></div>`).join('');
+}
+function updateSignalDisplay(greens) { ['N','S','E','W'].forEach(d=>{const el=document.getElementById(`sig-time-${d}`);if(el)el.textContent=(greens[d]||'--')+'s';}); }
+const DIRS = ['N','S','E','W'];
+function toggleSignalSim() {
+  if (sigSimRunning) {
+    clearInterval(sigSimInterval); sigSimRunning = false;
+    document.getElementById('sim-btn').textContent = '▶ Simulate';
+    DIRS.forEach(d=>{const el=document.getElementById('sig-'+d);el.classList.remove('green','red');el.classList.add('red');});
+  } else {
+    sigSimRunning = true; document.getElementById('sim-btn').textContent = '⏹ Stop'; sigPhaseIdx = 0;
+    runSigCycle(); sigSimInterval = setInterval(runSigCycle,1600);
+  }
+}
+function runSigCycle() {
+  DIRS.forEach(d=>{document.getElementById('sig-'+d).classList.remove('green');document.getElementById('sig-'+d).classList.add('red');});
+  const cur = DIRS[sigPhaseIdx%4];
+  document.getElementById('sig-'+cur).classList.remove('red'); document.getElementById('sig-'+cur).classList.add('green');
+  sigPhaseIdx++;
+}
+
+/* ═══════════════════════════════════════════════════════
+   ALTERNATE ROUTES
+   ═══════════════════════════════════════════════════════ */
+
+let routesMapInitialized = false;
+let routesBasePolylines = [];
+
+function initRoutesMap() {
+  if (routesMapInitialized) {
+    routesMapInstance && routesMapInstance.invalidateSize();
+    return;
+  }
+  routesMapInitialized = true;
+
+  const map = L.map('routes-leaflet-map', { center:[12.9716,77.5946], zoom:13, zoomControl:false });
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution:'© OpenStreetMap © CARTO', maxZoom:19 }).addTo(map);
+  L.control.zoom({ position:'bottomright' }).addTo(map);
+  routesMapInstance = map;
+
+  // Draw faint base network
+  EDGES.forEach(edge => {
+    const from = NODES[edge.from], to = NODES[edge.to];
+    L.polyline([[from.lat,from.lng],[to.lat,to.lng]], { color:'#1c2d45', weight:2, opacity:0.6, dashArray:'4,4' }).addTo(map);
+    routesBasePolylines.push(true);
+  });
+
+  // Draw nodes
+  Object.entries(NODES).forEach(([id, n]) => {
+    const m = L.circleMarker([n.lat,n.lng], { radius:8, color:'#243650', fillColor:'#0c1220', fillOpacity:1, weight:2 }).addTo(map);
+    m.bindTooltip(`<b>${n.name}</b><br><span style="color:#7a9bbf">${id}</span>`, { permanent:false, direction:'top' });
+    m.on('click', () => handleNodeClick(id));
+  });
+
+  // Populate selects
+  populateNodeSelects();
+
+  // Hour slider
+  document.getElementById('route-hour-slider').addEventListener('input', function() {
+    document.getElementById('route-hour-pill').textContent = String(this.value).padStart(2,'0') + ':00';
+  });
+}
+
+function populateNodeSelects() {
+  const originSel = document.getElementById('route-origin');
+  const destSel   = document.getElementById('route-dest');
+  const opts = Object.entries(NODES).map(([id,n])=>`<option value="${id}">${n.name} (${id})</option>`).join('');
+  originSel.innerHTML = '<option value="">Select origin...</option>' + opts;
+  destSel.innerHTML   = '<option value="">Select destination...</option>' + opts;
+  // Defaults
+  originSel.value = 'J5';
+  destSel.value   = 'J9';
+}
+
+function handleNodeClick(id) {
+  const ori = document.getElementById('route-origin');
+  const dst = document.getElementById('route-dest');
+  if (!ori.value || (ori.value && dst.value)) {
+    ori.value = id; dst.value = '';
+  } else {
+    dst.value = id;
+    if (ori.value !== dst.value) findAlternateRoutes();
+  }
+}
+
+function swapRouteNodes() {
+  const ori = document.getElementById('route-origin');
+  const dst = document.getElementById('route-dest');
+  [ori.value, dst.value] = [dst.value, ori.value];
+}
+
+const ROUTE_COLORS = ['#00ff88','#00e5ff','#ffd60a','#ff3b5c'];
+const ROUTE_LABELS = ['FASTEST','ALT 1','ALT 2','SLOWEST'];
+const ROUTE_BADGES = ['badge-fastest','badge-alt','badge-alt','badge-heavy'];
+const ROUTE_CARD_CLASSES = ['route-fastest','route-moderate','route-alt','route-congested'];
+
+function clearRoutePolylines() {
+  routePolylines.forEach(l => { try { l.remove(); } catch(e){} });
+  routePolylines = [];
+}
+
+function findAlternateRoutes() {
+  const origin = document.getElementById('route-origin').value;
+  const dest   = document.getElementById('route-dest').value;
+  const hour   = parseInt(document.getElementById('route-hour-slider').value);
+
+  if (!origin || !dest) { alert('Please select both origin and destination.'); return; }
+  if (origin === dest)  { alert('Origin and destination must be different.'); return; }
+
+  document.getElementById('route-detail-drawer').classList.remove('show');
+  document.getElementById('route-compare-bar').classList.remove('show');
+  document.getElementById('route-results').innerHTML = `<div style="text-align:center;padding:20px"><div class="spinner"></div><div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--text3);margin-top:12px">Computing paths...</div></div>`;
+
+  setTimeout(() => {
+    const paths = kShortestPaths(origin, dest, hour, 4);
+    currentRoutePaths = paths;
+    selectedRouteIdx = -1;
+    clearRoutePolylines();
+
+    if (!paths.length) {
+      document.getElementById('route-results').innerHTML = `<div class="routes-placeholder"><div class="routes-placeholder-icon">⚠️</div><div>No route found between selected nodes.</div></div>`;
+      return;
+    }
+
+    // Render route cards
+    const cards = paths.map((path, i) => {
+      const info = routeInfo(path, hour);
+      const color = ROUTE_COLORS[i] || ROUTE_COLORS[3];
+      const segBars = info.segments.map(s => {
+        const sc = getCongColor(s.pred.congestion);
+        return `<div class="rc-seg-bar" style="flex:${Math.max(s.edge.length,0.5)};background:${sc}"></div>`;
+      }).join('');
+      const pathNodes = path.nodes.map((n,ni) =>
+        `<span class="path-node">${NODES[n]?.name||n}</span>${ni<path.nodes.length-1?'<span class="path-arrow"> → </span>':''}`
+      ).join('');
+      return `
+        <div class="route-card ${ROUTE_CARD_CLASSES[i]}" id="rc-${i}" onclick="selectRoute(${i})">
+          <div class="rc-top">
+            <div class="rc-name" style="color:${color}">${ROUTE_LABELS[i]}</div>
+            <span class="rc-badge ${ROUTE_BADGES[i]}">${ROUTE_LABELS[i]}</span>
+          </div>
+          <div class="rc-stats">
+            <div class="rc-stat">
+              <div class="rc-stat-val" style="color:${color}">${info.totalTime.toFixed(1)}</div>
+              <div class="rc-stat-lbl">MIN</div>
+            </div>
+            <div class="rc-stat">
+              <div class="rc-stat-val" style="color:var(--text)">${info.totalDist.toFixed(1)}</div>
+              <div class="rc-stat-lbl">KM</div>
+            </div>
+            <div class="rc-stat">
+              <div class="rc-stat-val" style="color:${getCongColor(info.avgCong)}">${info.avgCong.toFixed(0)}%</div>
+              <div class="rc-stat-lbl">CONG</div>
+            </div>
+          </div>
+          <div class="rc-segment-bars">${segBars}</div>
+          <div class="rc-path">${pathNodes}</div>
+        </div>`;
+    });
+
+    document.getElementById('route-results').innerHTML = cards.join('');
+
+    // Draw all paths on map
+    paths.forEach((path, i) => {
+      const color = ROUTE_COLORS[i] || ROUTE_COLORS[3];
+      const weight = i === 0 ? 7 : 4;
+      const opacity = i === 0 ? 0.95 : 0.55;
+      const coords = path.nodes.map(n => [NODES[n].lat, NODES[n].lng]);
+      const glow = L.polyline(coords, { color, weight:weight+4, opacity:0.1 }).addTo(routesMapInstance);
+      const line = L.polyline(coords, { color, weight, opacity, dashArray:i===0?null:i===1?null:'6,3' }).addTo(routesMapInstance);
+      line.on('click', () => selectRoute(i));
+      routePolylines.push(glow, line);
+    });
+
+    // Draw origin/destination markers
+    ['origin','dest'].forEach(type => {
+      const nodeId = document.getElementById(`route-${type}`).value;
+      const n = NODES[nodeId];
+      if (!n) return;
+      const color = type==='origin'?'#00ff88':'#ff3b5c';
+      const emoji = type==='origin'?'📍':'🏁';
+      const icon = L.divIcon({
+        html:`<div style="font-size:1.4rem;text-shadow:0 0 10px ${color};filter:drop-shadow(0 0 6px ${color})">${emoji}</div>`,
+        className:'', iconAnchor:[12,24]
+      });
+      const marker = L.marker([n.lat,n.lng],{icon}).addTo(routesMapInstance);
+      marker.bindTooltip(`<b>${type==='origin'?'Origin':'Destination'}</b>: ${n.name}`,{direction:'top'});
+      routePolylines.push(marker);
+    });
+
+    // Fit map to routes
+    const allCoords = paths.flatMap(p => p.nodes.map(n=>[NODES[n].lat,NODES[n].lng]));
+    routesMapInstance.fitBounds(L.latLngBounds(allCoords).pad(0.15));
+
+    // Show compare bar
+    renderCompareBar(paths, hour);
+
+    // Auto-select fastest
+    selectRoute(0);
+
+  }, 300);
+}
+
+function selectRoute(idx) {
+  selectedRouteIdx = idx;
+  const path = currentRoutePaths[idx];
+  if (!path) return;
+
+  // Highlight card
+  document.querySelectorAll('.route-card').forEach((c,i) => {
+    c.classList.toggle('active', i===idx);
+  });
+
+  // Bold selected polyline
+  const hour = parseInt(document.getElementById('route-hour-slider').value);
+  routePolylines.forEach((l,li) => {
+    if (l instanceof L.Polyline) {
+      const pathIdx = Math.floor(li/2);
+      const isSelected = pathIdx === idx;
+      const baseW = pathIdx===0?7:4;
+      l.setStyle({ opacity: isSelected ? 1.0 : (li%2===0 ? 0.05 : 0.3), weight: isSelected ? baseW+2 : baseW });
+    }
+  });
+
+  // Show detail drawer
+  showRouteDetailDrawer(idx, path, hour);
+}
+
+function showRouteDetailDrawer(idx, path, hour) {
+  const info = routeInfo(path, hour);
+  const color = ROUTE_COLORS[idx] || '#00e5ff';
+  document.getElementById('rdd-title').textContent = ROUTE_LABELS[idx] + ' — ' + ROUTE_LABELS[idx];
+  document.getElementById('rdd-title').style.color = color;
+
+  document.getElementById('rdd-metrics').innerHTML = [
+    {val:info.totalTime.toFixed(1),lbl:'MIN',color},
+    {val:info.totalDist.toFixed(1),lbl:'KM',color:'var(--text)'},
+    {val:info.avgCong.toFixed(0)+'%',lbl:'CONG',color:getCongColor(info.avgCong)},
+  ].map(m=>`<div class="rdd-metric"><div class="rdd-val" style="color:${m.color}">${m.val}</div><div class="rdd-lbl">${m.lbl}</div></div>`).join('');
+
+  document.getElementById('rdd-hops').innerHTML = info.segments.map(seg => {
+    const sc = getCongColor(seg.pred.congestion);
+    return `<div class="rdd-hop">
+      <div class="hop-dot" style="background:${sc};box-shadow:0 0 6px ${sc}"></div>
+      <div class="hop-info">
+        <div class="hop-road">${seg.edge.name}</div>
+        <div class="hop-detail">${seg.edge.length.toFixed(1)}km • ${seg.pred.speed.toFixed(0)}km/h • ${seg.pred.level}</div>
+      </div>
+      <div class="hop-cong" style="color:${sc}">${seg.pred.congestion.toFixed(0)}%</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('route-detail-drawer').classList.add('show');
+}
+
+function closeRouteDrawer() { document.getElementById('route-detail-drawer').classList.remove('show'); }
+
+function renderCompareBar(paths, hour) {
+  document.getElementById('route-compare-bar').classList.add('show');
+  document.getElementById('rcb-routes').innerHTML = paths.map((p, i) => {
+    const info = routeInfo(p, hour);
+    const color = ROUTE_COLORS[i];
+    return `<div class="rcb-route">
+      <div class="rcb-swatch" style="background:${color};box-shadow:0 0 6px ${color}"></div>
+      <div class="rcb-info"><strong>${info.totalTime.toFixed(1)} min</strong> · ${info.totalDist.toFixed(1)}km · <span style="color:${getCongColor(info.avgCong)}">${info.avgCong.toFixed(0)}% cong</span></div>
+    </div>`;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════════════════
+   LIVE FEED
+   ═══════════════════════════════════════════════════════ */
+function toggleFeedConnection() {
+  if (feedRunning) {
+    clearInterval(feedInterval); feedRunning = false;
+    document.getElementById('lt-conn').classList.remove('on');
+    document.getElementById('lt-status-text').textContent = 'DISCONNECTED';
+    document.getElementById('feed-connect-btn').textContent = '⚡ Start Feed';
+    document.getElementById('feed-connect-btn').className = 'btn btn-primary';
+    addFeedLog('sys','🔌 Feed disconnected');
+  } else {
+    feedRunning = true; feedTick = 0;
+    document.getElementById('lt-conn').classList.add('on');
+    document.getElementById('lt-status-text').textContent = 'CONNECTED';
+    document.getElementById('feed-connect-btn').textContent = '⏹ Stop Feed';
+    document.getElementById('feed-connect-btn').className = 'btn btn-red';
+    addFeedLog('sys','✅ Live feed connected — receiving telemetry');
+    buildLiveGrid(); updateLiveFeed();
+    feedInterval = setInterval(updateLiveFeed,1200);
+  }
+}
+function buildLiveGrid() {
+  document.getElementById('live-grid').innerHTML = EDGES.map(edge=>`<div class="ltile" id="ltile-${edge.id}"><div class="lt-header"><span class="lt-id">${edge.name.substring(0,18)}</span><span class="lt-badge" id="lbadge-${edge.id}" style="background:rgba(0,255,136,0.1);color:#00ff88;border-color:rgba(0,255,136,0.3)">FREE</span></div><div class="lt-val" id="lval-${edge.id}" style="color:#00ff88">0.0%</div><div class="lt-bar-track"><div class="lt-bar-fill" id="lbar-${edge.id}" style="width:0%;background:#00ff88;transition:width 0.8s ease,background 0.5s"></div></div></div>`).join('');
+}
+function updateLiveFeed() {
+  const h = new Date().getHours(); feedTick++;
+  document.getElementById('lt-tick').textContent = `tick #${feedTick}`;
+  document.getElementById('lt-hour').textContent = String(h).padStart(2,'0')+':00';
+  let sum = 0;
+  EDGES.forEach(edge=>{
+    const base=predictCongestion(edge.id,h).congestion;
+    const cong=Math.max(0,Math.min(100,base+(Math.random()-0.5)*5));
+    const color=getCongColor(cong);
+    const level=cong<25?'FREE':cong<45?'LIGHT':cong<65?'MOD':cong<80?'HEAVY':'CRIT';
+    sum+=cong;
+    const tile=document.getElementById(`ltile-${edge.id}`);
+    const val=document.getElementById(`lval-${edge.id}`);
+    const bar=document.getElementById(`lbar-${edge.id}`);
+    const badge=document.getElementById(`lbadge-${edge.id}`);
+    if(tile){tile.style.borderColor=color+'30';val.textContent=cong.toFixed(1)+'%';val.style.color=color;bar.style.width=cong+'%';bar.style.background=color;bar.style.boxShadow=`0 0 8px ${color}60`;badge.textContent=level;badge.style.color=color;badge.style.background=color+'18';badge.style.borderColor=color+'40';}
+    if(cong>78&&Math.random()<0.08) addFeedLog('alert',`🔴 ${edge.name}: Critical ${cong.toFixed(0)}% — signal adjustment recommended`);
+  });
+  const avg=(sum/EDGES.length).toFixed(1);
+  const avgEl=document.getElementById('lt-avg');avgEl.textContent=avg+'%';avgEl.style.color=getCongColor(+avg);
+  document.getElementById('lt-roads').textContent=EDGES.length;
+  if(feedTick%10===0) addFeedLog('info',`📊 Tick #${feedTick} | City avg: ${avg}% | ${EDGES.length} segments active`);
+  if(feedTick%25===0) addFeedLog('warn','⚠️ Peak traffic window — consider adaptive signal optimization');
+}
+
+let logLines = [];
+function addFeedLog(type,msg) {
+  const ts=new Date().toLocaleTimeString('en-IN',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  logLines.push({type,msg,ts}); if(logLines.length>120) logLines=logLines.slice(-120); renderFeedLog();
+}
+function renderFeedLog() {
+  const scroll=document.getElementById('log-scroll');
+  const wasAtBottom=scroll.scrollHeight-scroll.scrollTop<=scroll.clientHeight+30;
+  scroll.innerHTML=logLines.map(l=>`<div class="log-line ${l.type}"><span class="log-ts">${l.ts}</span><span class="log-msg">${l.msg}</span></div>`).join('')||'<div class="log-empty">Waiting for events...</div>';
+  if(wasAtBottom) scroll.scrollTop=scroll.scrollHeight;
+}
+function clearFeedLog() { logLines=[]; renderFeedLog(); }
+
+/* ═══════════════════════════════════════════════════════
+   BOOT
+   ═══════════════════════════════════════════════════════ */
+window.addEventListener('load', () => {
+  setTimeout(() => { initMap(); }, 200);
+});
+</script>
+</body>
+</html>

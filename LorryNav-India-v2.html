@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LorryNav India — Smart Lorry Navigator</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Barlow+Condensed:wght@300;400;600;700;800&family=Exo+2:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root {
+  --bg: #08111f;
+  --panel: #0c1828;
+  --card: #101f35;
+  --border: #1a3050;
+  --amber: #f59e0b;
+  --red: #ef4444;
+  --green: #10b981;
+  --blue: #38bdf8;
+  --orange: #f97316;
+  --purple: #a855f7;
+  --text: #e2e8f0;
+  --muted: #64748b;
+  --danger: #dc2626;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Exo 2',sans-serif;background:var(--bg);color:var(--text);height:100vh;overflow:hidden;}
+
+/* ========== LOGIN PAGE ========== */
+#loginPage {
+  position:fixed;inset:0;z-index:9999;
+  background: linear-gradient(135deg, #08111f 0%, #0c1828 50%, #08111f 100%);
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+}
+.login-bg-anim {
+  position:absolute;inset:0;overflow:hidden;pointer-events:none;
+}
+.road-line {
+  position:absolute;bottom:0;left:50%;transform:translateX(-50%);
+  width:4px;background:linear-gradient(to top,var(--amber),transparent);
+  height:40%;animation:roadAnim 2s linear infinite;
+}
+@keyframes roadAnim {from{opacity:0.3}to{opacity:1}}
+.particle {
+  position:absolute;width:2px;height:2px;background:var(--amber);border-radius:50%;
+  animation:float linear infinite;
+}
+@keyframes float {
+  0%{transform:translateY(100vh) translateX(0);opacity:0}
+  10%{opacity:1}
+  90%{opacity:0.5}
+  100%{transform:translateY(-10px) translateX(var(--dx,20px));opacity:0}
+}
+.login-truck {
+  font-size:80px;animation:truckPulse 2s ease-in-out infinite;
+  filter:drop-shadow(0 0 30px rgba(245,158,11,0.5));
+}
+@keyframes truckPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+
+.login-box {
+  position:relative;z-index:2;
+  background:rgba(12,24,40,0.95);
+  border:1px solid var(--border);
+  border-radius:20px;
+  padding:40px;
+  width:420px;
+  max-width:95vw;
+  backdrop-filter:blur(20px);
+  box-shadow:0 40px 80px rgba(0,0,0,0.8), 0 0 0 1px rgba(245,158,11,0.1);
+  animation:boxIn 0.6s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes boxIn{from{opacity:0;transform:scale(0.8) translateY(30px)}to{opacity:1;transform:scale(1) translateY(0)}}
+
+.login-header{text-align:center;margin-bottom:30px;}
+.login-logo{font-family:'Barlow Condensed',sans-serif;font-size:42px;font-weight:800;letter-spacing:3px;color:var(--amber);}
+.login-logo span{color:#fff;}
+.login-sub{font-size:12px;color:var(--muted);letter-spacing:2px;margin-top:4px;font-family:'Rajdhani',sans-serif;font-weight:600;}
+
+.form-group{margin-bottom:16px;}
+.form-group label{display:block;font-size:11px;color:var(--muted);letter-spacing:1.5px;margin-bottom:6px;font-family:'Rajdhani',sans-serif;font-weight:700;}
+.form-group input, .form-group select {
+  width:100%;background:rgba(26,48,80,0.5);
+  border:1px solid var(--border);border-radius:10px;
+  padding:13px 16px;color:var(--text);
+  font-family:'Exo 2',sans-serif;font-size:14px;outline:none;
+  transition:all 0.2s;
+}
+.form-group input:focus,.form-group select:focus{border-color:var(--amber);box-shadow:0 0 0 3px rgba(245,158,11,0.1);}
+.form-group input.error{border-color:var(--red);box-shadow:0 0 0 3px rgba(239,68,68,0.1);animation:shake 0.3s;}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.form-group .err-msg{font-size:11px;color:var(--red);margin-top:4px;display:none;}
+.form-group.has-error .err-msg{display:block;}
+.form-group.has-error input{border-color:var(--red);}
+
+.input-icon-wrap{position:relative;}
+.input-icon-wrap .iico{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:16px;pointer-events:none;}
+.input-icon-wrap input{padding-left:44px;}
+.pass-toggle{position:absolute;right:14px;top:50%;transform:translateY(-50%);cursor:pointer;font-size:16px;color:var(--muted);}
+.pass-toggle:hover{color:var(--amber);}
+
+.login-btn {
+  width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);
+  color:#000;border:none;padding:14px;border-radius:10px;
+  font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:18px;
+  letter-spacing:2px;cursor:pointer;transition:all 0.2s;margin-top:8px;
+}
+.login-btn:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(245,158,11,0.4);}
+.login-btn:active{transform:translateY(0);}
+.login-btn:disabled{opacity:0.6;cursor:not-allowed;transform:none;}
+
+.divider{display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--muted);font-size:12px;}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border);}
+
+.demo-btn {
+  width:100%;background:transparent;color:var(--amber);
+  border:1px solid var(--amber);padding:11px;border-radius:10px;
+  font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:15px;
+  letter-spacing:1px;cursor:pointer;transition:all 0.2s;
+}
+.demo-btn:hover{background:rgba(245,158,11,0.1);}
+
+.toggle-form{text-align:center;margin-top:16px;font-size:13px;color:var(--muted);}
+.toggle-form a{color:var(--amber);text-decoration:none;cursor:pointer;font-weight:600;}
+.toggle-form a:hover{text-decoration:underline;}
+
+.alert-banner{
+  background:rgba(239,68,68,0.15);border:1px solid var(--red);
+  border-radius:8px;padding:10px 14px;font-size:12px;color:var(--red);
+  margin-bottom:14px;display:none;text-align:center;
+}
+.success-banner{
+  background:rgba(16,185,129,0.15);border:1px solid var(--green);
+  border-radius:8px;padding:10px 14px;font-size:12px;color:var(--green);
+  margin-bottom:14px;display:none;text-align:center;
+}
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(0,0,0,0.3);border-top-color:#000;border-radius:50%;animation:spin 0.6s linear infinite;vertical-align:middle;margin-right:8px;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* TABS login/register */
+.auth-tabs{display:flex;margin-bottom:24px;background:rgba(26,48,80,0.3);border-radius:10px;padding:4px;}
+.auth-tab{flex:1;padding:10px;text-align:center;border-radius:8px;cursor:pointer;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:15px;letter-spacing:1px;transition:all 0.2s;color:var(--muted);}
+.auth-tab.active{background:var(--amber);color:#000;}
+
+/* ========== MAIN APP ========== */
+#mainApp{display:none;flex-direction:column;height:100vh;}
+
+/* HEADER */
+header{
+  background:var(--panel);border-bottom:2px solid var(--amber);
+  padding:8px 16px;display:flex;align-items:center;gap:12px;
+  z-index:1000;flex-shrink:0;
+}
+.logo{font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:800;color:var(--amber);letter-spacing:3px;white-space:nowrap;}
+.logo span{color:#fff;}
+
+.search-wrap{flex:1;display:flex;gap:8px;max-width:600px;position:relative;}
+.search-wrap input{
+  flex:1;background:var(--card);border:1px solid var(--border);border-radius:8px;
+  padding:9px 14px;color:var(--text);font-family:'Exo 2',sans-serif;font-size:13px;outline:none;transition:border 0.2s;
+}
+.search-wrap input:focus{border-color:var(--amber);}
+.search-wrap input::placeholder{color:var(--muted);}
+
+.hbtn{background:var(--amber);color:#000;border:none;padding:9px 16px;border-radius:8px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:14px;cursor:pointer;letter-spacing:1px;transition:all 0.2s;white-space:nowrap;}
+.hbtn:hover{background:#d97706;}
+.hbtn.outline{background:transparent;color:var(--amber);border:1px solid var(--amber);}
+.hbtn.outline:hover{background:var(--amber);color:#000;}
+.hbtn.danger{background:var(--red);color:#fff;}
+.hbtn.danger:hover{background:#b91c1c;}
+
+.user-info{display:flex;align-items:center;gap:8px;margin-left:auto;flex-shrink:0;}
+.avatar{width:36px;height:36px;background:linear-gradient(135deg,var(--amber),#d97706);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-family:'Barlow Condensed',sans-serif;color:#000;font-size:16px;}
+.user-name{font-size:13px;font-weight:600;color:var(--text);}
+.live-clock{font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:700;padding:6px 12px;background:var(--card);border-radius:8px;border:1px solid var(--border);white-space:nowrap;}
+
+/* MAIN LAYOUT */
+.main{display:flex;flex:1;overflow:hidden;}
+
+/* SIDEBAR */
+.sidebar{width:320px;background:var(--panel);border-right:1px solid var(--border);overflow-y:auto;flex-shrink:0;display:flex;flex-direction:column;}
+.sidebar::-webkit-scrollbar{width:3px;}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border);}
+
+.stabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0;overflow-x:auto;}
+.stab{flex:1;min-width:55px;padding:10px 4px;text-align:center;font-size:10px;font-weight:700;letter-spacing:0.3px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;transition:all 0.2s;font-family:'Rajdhani',sans-serif;}
+.stab.active{color:var(--amber);border-bottom-color:var(--amber);}
+
+.stab-content{display:none;flex:1;flex-direction:column;padding:12px;}
+.stab-content.active{display:flex;flex-direction:column;}
+
+/* STAT BAR */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.stat{background:var(--card);border-radius:8px;padding:8px;text-align:center;border:1px solid var(--border);}
+.sv{font-size:18px;font-weight:800;font-family:'Barlow Condensed',sans-serif;}
+.sl{font-size:9px;color:var(--muted);font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:0.5px;}
+
+/* FORM ELEMENTS IN SIDEBAR */
+.flabel{font-size:10px;color:var(--muted);letter-spacing:1.5px;margin-bottom:5px;display:block;font-family:'Rajdhani',sans-serif;font-weight:700;}
+.finput{width:100%;background:var(--card);border:1px solid var(--border);border-radius:7px;padding:9px 12px;color:var(--text);font-family:'Exo 2',sans-serif;font-size:13px;outline:none;transition:border 0.2s;margin-bottom:10px;}
+.finput:focus{border-color:var(--amber);}
+.finput::placeholder{color:var(--muted);}
+
+.lorry-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px;}
+.ltype{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:9px;cursor:pointer;text-align:center;transition:all 0.2s;}
+.ltype.sel{border-color:var(--amber);background:rgba(245,158,11,0.08);}
+.ltype:hover{border-color:var(--amber);}
+.ltype .li{font-size:22px;}
+.ltype .ln{font-size:10px;color:var(--muted);font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:0.5px;margin-top:3px;}
+.ltype.sel .ln{color:var(--amber);}
+
+/* TOGGLE ROW */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(26,48,80,0.5);}
+.toggle-label{font-size:13px;display:flex;align-items:center;gap:8px;}
+.toggle{position:relative;width:44px;height:24px;flex-shrink:0;}
+.toggle input{opacity:0;width:0;height:0;}
+.slider{position:absolute;inset:0;background:var(--card);border:1px solid var(--border);border-radius:12px;cursor:pointer;transition:0.3s;}
+.slider::before{content:'';position:absolute;width:18px;height:18px;left:2px;top:2px;background:var(--muted);border-radius:50%;transition:0.3s;}
+.toggle input:checked+.slider{background:rgba(245,158,11,0.2);border-color:var(--amber);}
+.toggle input:checked+.slider::before{transform:translateX(20px);background:var(--amber);}
+
+/* CARDS */
+.acard{background:var(--card);border-radius:10px;padding:11px;border-left:3px solid var(--red);margin-bottom:8px;animation:sin 0.3s ease;}
+.acard.warn{border-left-color:var(--amber);}
+.acard.info{border-left-color:var(--blue);}
+.acard.ok{border-left-color:var(--green);}
+.acard.food{border-left-color:var(--orange);}
+.acard.repair{border-left-color:var(--purple);}
+@keyframes sin{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+.ah{display:flex;align-items:center;gap:7px;margin-bottom:5px;}
+.at{font-weight:700;font-size:12px;font-family:'Rajdhani',sans-serif;letter-spacing:0.3px;}
+.ab{font-size:11px;color:var(--muted);line-height:1.5;}
+.am{font-size:10px;color:var(--muted);margin-top:5px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.tag{background:rgba(245,158,11,0.12);color:var(--amber);padding:2px 7px;border-radius:4px;font-size:9px;font-weight:700;font-family:'Rajdhani',sans-serif;letter-spacing:0.5px;}
+.tag.r{background:rgba(239,68,68,0.12);color:var(--red);}
+.tag.g{background:rgba(16,185,129,0.12);color:var(--green);}
+.tag.b{background:rgba(56,189,248,0.12);color:var(--blue);}
+.tag.p{background:rgba(168,85,247,0.12);color:var(--purple);}
+.tag.o{background:rgba(249,115,22,0.12);color:var(--orange);}
+
+/* PARKING / SERVICE CARD */
+.pcard{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:11px;margin-bottom:8px;cursor:pointer;transition:all 0.2s;}
+.pcard:hover{border-color:var(--green);}
+.ph{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:5px;}
+.pn{font-weight:700;font-size:12px;font-family:'Rajdhani',sans-serif;}
+.ps{font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;}
+.ps.a{background:rgba(16,185,129,0.2);color:var(--green);}
+.ps.l{background:rgba(245,158,11,0.2);color:var(--amber);}
+.ps.f{background:rgba(239,68,68,0.2);color:var(--red);}
+.pi{font-size:11px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;}
+
+/* ROUTE RESULT */
+.route-result{background:var(--card);border-radius:10px;padding:12px;margin-bottom:10px;border:1px solid var(--border);}
+.rr-title{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:18px;color:var(--amber);margin-bottom:8px;letter-spacing:1px;}
+.rstep{font-size:12px;color:var(--muted);padding:5px 0;border-bottom:1px solid rgba(26,48,80,0.5);display:flex;gap:8px;align-items:flex-start;}
+.rstep:last-child{border:none;}
+.ri{font-size:14px;flex-shrink:0;}
+
+/* MAP AREA */
+.map-area{flex:1;position:relative;overflow:hidden;}
+#map{width:100%;height:100%;}
+
+/* MAP BUTTONS */
+.mctrl{position:absolute;top:10px;right:10px;z-index:1000;display:flex;flex-direction:column;gap:6px;}
+.mbtn{background:var(--panel);border:1px solid var(--border);color:var(--text);width:40px;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:17px;transition:all 0.2s;box-shadow:0 2px 8px rgba(0,0,0,0.6);}
+.mbtn:hover{border-color:var(--amber);color:var(--amber);}
+.mbtn.active{border-color:var(--amber);background:rgba(245,158,11,0.15);color:var(--amber);}
+
+/* SOS BUTTON */
+.sos-btn{
+  position:absolute;bottom:50px;right:10px;z-index:1000;
+  background:linear-gradient(135deg,#dc2626,#991b1b);
+  color:#fff;border:none;padding:14px 18px;border-radius:12px;
+  font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:22px;
+  letter-spacing:2px;cursor:pointer;
+  box-shadow:0 0 0 3px rgba(220,38,38,0.3),0 4px 20px rgba(220,38,38,0.5);
+  animation:sosPulse 2s ease-in-out infinite;
+  display:flex;align-items:center;gap:8px;
+}
+@keyframes sosPulse{0%,100%{box-shadow:0 0 0 3px rgba(220,38,38,0.3),0 4px 20px rgba(220,38,38,0.5)}50%{box-shadow:0 0 0 8px rgba(220,38,38,0.1),0 4px 30px rgba(220,38,38,0.7)}}
+.sos-btn:hover{transform:scale(1.05);}
+
+/* MAP LEGEND */
+.mlegend{position:absolute;bottom:50px;left:10px;z-index:1000;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:10px 14px;}
+.mlt{font-size:10px;color:var(--muted);font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:1px;margin-bottom:6px;}
+.mli{display:flex;align-items:center;gap:7px;margin-bottom:4px;font-size:11px;}
+.mld{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+
+/* LAYER SELECT BAR */
+.layer-bar{position:absolute;top:10px;left:10px;z-index:1000;display:flex;gap:6px;flex-wrap:wrap;max-width:300px;}
+.lbtn{background:var(--panel);border:1px solid var(--border);color:var(--muted);padding:6px 10px;border-radius:20px;font-size:11px;font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:0.5px;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:5px;}
+.lbtn.on{background:rgba(245,158,11,0.15);border-color:var(--amber);color:var(--amber);}
+.lbtn:hover{border-color:var(--amber);}
+
+/* ROUTE OVERLAY */
+.route-overlay{position:absolute;top:60px;left:10px;z-index:1000;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px;max-width:240px;display:none;}
+.route-overlay.show{display:block;}
+
+/* STATUS BAR */
+.statusbar{background:var(--panel);border-top:1px solid var(--border);padding:5px 14px;display:flex;gap:18px;font-size:11px;color:var(--muted);flex-shrink:0;overflow-x:auto;white-space:nowrap;}
+.sitem{display:flex;align-items:center;gap:5px;}
+.sdot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.blink{animation:blink 1.5s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.2}}
+
+/* SOS MODAL */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:9000;display:none;align-items:center;justify-content:center;}
+.modal-bg.open{display:flex;}
+.modal{background:var(--panel);border:2px solid var(--red);border-radius:16px;padding:28px;max-width:420px;width:90%;animation:boxIn 0.3s ease;}
+.modal h2{font-family:'Barlow Condensed',sans-serif;font-size:28px;color:var(--red);margin-bottom:4px;letter-spacing:1px;}
+.modal-sub{font-size:13px;color:var(--muted);margin-bottom:18px;}
+.sos-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+.sos-opt{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center;cursor:pointer;transition:all 0.2s;}
+.sos-opt:hover{border-color:var(--red);background:rgba(220,38,38,0.1);}
+.sos-opt .oic{font-size:28px;margin-bottom:6px;}
+.sos-opt .olb{font-family:'Rajdhani',sans-serif;font-weight:700;font-size:13px;color:var(--text);}
+.sos-opt .osub{font-size:11px;color:var(--muted);margin-top:3px;}
+.close-btn{width:100%;background:transparent;color:var(--muted);border:1px solid var(--border);padding:10px;border-radius:8px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:15px;cursor:pointer;transition:all 0.2s;}
+.close-btn:hover{border-color:var(--amber);color:var(--amber);}
+.sos-sent{background:rgba(16,185,129,0.15);border:1px solid var(--green);border-radius:8px;padding:12px;text-align:center;font-size:13px;color:var(--green);margin-bottom:14px;display:none;}
+
+/* TIME RESTRICT MODAL */
+.modal.time{border-color:var(--amber);}
+.modal.time h2{color:var(--amber);}
+.rtable{width:100%;border-collapse:collapse;font-size:11px;}
+.rtable th{padding:7px;text-align:left;background:var(--card);color:var(--muted);font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:0.5px;}
+.rtable td{padding:7px;border-bottom:1px solid var(--border);}
+
+/* SUGGESTIONS */
+.sug-box{position:absolute;top:100%;left:0;right:70px;background:var(--card);border:1px solid var(--border);border-radius:8px;z-index:200;max-height:200px;overflow-y:auto;display:none;}
+.sug-item{padding:9px 12px;cursor:pointer;font-size:12px;display:flex;align-items:center;gap:8px;transition:background 0.15s;}
+.sug-item:hover{background:var(--border);}
+
+@media(max-width:700px){
+  .sidebar{width:100%;max-height:45vh;position:absolute;bottom:0;left:0;right:0;z-index:500;}
+  .user-name,.live-clock{display:none;}
+  .layer-bar{display:none;}
+}
+.leaflet-popup-content-wrapper{background:#101f35!important;border:1px solid #1a3050!important;border-radius:10px!important;box-shadow:0 8px 32px rgba(0,0,0,0.6)!important;}
+.leaflet-popup-tip{background:#101f35!important;}
+.leaflet-popup-content{margin:0!important;}
+.leaflet-control-zoom{display:none;}
+</style>
+</head>
+<body>
+
+<!-- ========== LOGIN PAGE ========== -->
+<div id="loginPage">
+  <div class="login-bg-anim" id="loginBg"></div>
+  <div class="login-box">
+    <div class="login-header">
+      <div class="login-truck">🚛</div>
+      <div class="login-logo">Lorry<span>Nav</span></div>
+      <div class="login-sub">INDIA'S SMART LORRY NAVIGATOR</div>
+    </div>
+
+    <div class="alert-banner" id="alertBanner"></div>
+    <div class="success-banner" id="successBanner"></div>
+
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="switchAuth('login')">LOGIN</div>
+      <div class="auth-tab" onclick="switchAuth('register')">REGISTER</div>
+    </div>
+
+    <!-- LOGIN FORM -->
+    <div id="loginForm">
+      <div class="form-group" id="fg-phone">
+        <label>MOBILE NUMBER / USERNAME</label>
+        <div class="input-icon-wrap">
+          <span class="iico">📱</span>
+          <input type="text" id="loginPhone" placeholder="Enter mobile or username">
+        </div>
+        <div class="err-msg">Please enter your mobile number or username</div>
+      </div>
+      <div class="form-group" id="fg-pass">
+        <label>PASSWORD</label>
+        <div class="input-icon-wrap">
+          <span class="iico">🔒</span>
+          <input type="password" id="loginPass" placeholder="Enter password">
+          <span class="pass-toggle" onclick="togglePass('loginPass',this)">👁</span>
+        </div>
+        <div class="err-msg">Password must be at least 6 characters</div>
+      </div>
+      <div class="form-group">
+        <label>VEHICLE TYPE</label>
+        <select id="loginVehicle">
+          <option value="">Select lorry type</option>
+          <option>LCV (Light Commercial Vehicle)</option>
+          <option>MCV (Medium Commercial Vehicle)</option>
+          <option>HCV (Heavy Commercial Vehicle)</option>
+          <option>Trailer / Semi-Truck</option>
+          <option>Tanker</option>
+          <option>Container Truck</option>
+        </select>
+      </div>
+      <button class="login-btn" id="loginBtn" onclick="doLogin()">LOGIN TO LORRYNAV</button>
+      <div class="divider">OR</div>
+      <button class="demo-btn" onclick="demoLogin()">🚛 DEMO — QUICK ACCESS</button>
+    </div>
+
+    <!-- REGISTER FORM -->
+    <div id="registerForm" style="display:none;">
+      <div class="form-group" id="fg-name">
+        <label>FULL NAME</label>
+        <div class="input-icon-wrap">
+          <span class="iico">👤</span>
+          <input type="text" id="regName" placeholder="Your full name">
+        </div>
+        <div class="err-msg">Name is required</div>
+      </div>
+      <div class="form-group" id="fg-regphone">
+        <label>MOBILE NUMBER</label>
+        <div class="input-icon-wrap">
+          <span class="iico">📱</span>
+          <input type="tel" id="regPhone" placeholder="10-digit mobile number">
+        </div>
+        <div class="err-msg">Enter valid 10-digit mobile number</div>
+      </div>
+      <div class="form-group" id="fg-regpass">
+        <label>CREATE PASSWORD</label>
+        <div class="input-icon-wrap">
+          <span class="iico">🔒</span>
+          <input type="password" id="regPass" placeholder="Min 6 characters">
+          <span class="pass-toggle" onclick="togglePass('regPass',this)">👁</span>
+        </div>
+        <div class="err-msg">Password must be at least 6 characters</div>
+      </div>
+      <div class="form-group" id="fg-regveh">
+        <label>VEHICLE TYPE</label>
+        <select id="regVehicle">
+          <option value="">Select lorry type</option>
+          <option>LCV (Light Commercial Vehicle)</option>
+          <option>MCV (Medium Commercial Vehicle)</option>
+          <option>HCV (Heavy Commercial Vehicle)</option>
+          <option>Trailer / Semi-Truck</option>
+          <option>Tanker</option>
+          <option>Container Truck</option>
+        </select>
+        <div class="err-msg">Please select your vehicle type</div>
+      </div>
+      <button class="login-btn" id="regBtn" onclick="doRegister()">CREATE ACCOUNT</button>
+    </div>
+
+    <div class="toggle-form" id="toggleMsg">
+      Don't have an account? <a onclick="switchAuth('register')">Register Now</a>
+    </div>
+  </div>
+</div>
+
+<!-- ========== MAIN APP ========== -->
+<div id="mainApp" style="display:none;flex-direction:column;height:100vh;">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">🚛 Lorry<span>Nav</span></div>
+    <div class="search-wrap">
+      <input type="text" id="searchInput" placeholder="Search city, highway, area... (e.g. Mumbai, NH44)" autocomplete="off">
+      <button class="hbtn" onclick="doSearch()">SEARCH</button>
+      <div class="sug-box" id="sugBox"></div>
+    </div>
+    <button class="hbtn outline" onclick="openTimeModal()" style="flex-shrink:0;">⏱ TIMINGS</button>
+    <div class="user-info">
+      <div class="avatar" id="userAvatar">R</div>
+      <div class="user-name" id="userName">Driver</div>
+      <div class="live-clock" id="liveClock">--:--</div>
+      <button class="hbtn" onclick="doLogout()" style="background:transparent;color:var(--muted);border:1px solid var(--border);padding:6px 10px;font-size:12px;">LOGOUT</button>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <div class="main">
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="stats">
+        <div class="stat"><div class="sv" style="color:var(--amber)" id="stR">47</div><div class="sl">ROUTES</div></div>
+        <div class="stat"><div class="sv" style="color:var(--red)" id="stA">12</div><div class="sl">ALERTS</div></div>
+        <div class="stat"><div class="sv" style="color:var(--green)" id="stP">238</div><div class="sl">PARKING</div></div>
+      </div>
+
+      <div class="stabs">
+        <div class="stab active" onclick="stab('route')">🗺 ROUTE</div>
+        <div class="stab" onclick="stab('layers')">🗂 LAYERS</div>
+        <div class="stab" onclick="stab('alerts')">⚠ ALERTS</div>
+        <div class="stab" onclick="stab('service')">🔧 SERVICE</div>
+        <div class="stab" onclick="stab('park')">🅿 PARK</div>
+      </div>
+
+      <!-- ROUTE TAB -->
+      <div class="stab-content active" id="st-route">
+        <label class="flabel">FROM</label>
+        <input class="finput" type="text" id="fromIn" placeholder="e.g. Delhi, Mumbai..." list="clist">
+        <label class="flabel">TO</label>
+        <input class="finput" type="text" id="toIn" placeholder="e.g. Chennai, Pune..." list="clist">
+        <label class="flabel">DEPARTURE TIME</label>
+        <input class="finput" type="time" id="depTime" value="06:00">
+        <label class="flabel">CARGO TYPE</label>
+        <select class="finput" id="cargoType">
+          <option>General Goods</option>
+          <option>Hazardous Materials</option>
+          <option>Oversized Load</option>
+          <option>Refrigerated</option>
+          <option>Livestock</option>
+          <option>Liquid Tanker</option>
+          <option>Container</option>
+          <option>Construction Material</option>
+        </select>
+        <label class="flabel">LORRY TYPE</label>
+        <div class="lorry-grid">
+          <div class="ltype sel" onclick="selLorry(this,'LCV')"><div class="li">🚐</div><div class="ln">LCV &lt;7.5T</div></div>
+          <div class="ltype" onclick="selLorry(this,'MCV')"><div class="li">🚛</div><div class="ln">MCV 7.5-12T</div></div>
+          <div class="ltype" onclick="selLorry(this,'HCV')"><div class="li">🚚</div><div class="ln">HCV 12-20T</div></div>
+          <div class="ltype" onclick="selLorry(this,'TRAILER')"><div class="li">🚜</div><div class="ln">TRAILER &gt;20T</div></div>
+        </div>
+        <button class="hbtn" style="width:100%;padding:12px;" onclick="planRoute()">PLAN ROUTE 🗺</button>
+        <div id="routeResult" style="margin-top:10px;"></div>
+      </div>
+
+      <!-- LAYERS TAB -->
+      <div class="stab-content" id="st-layers">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">Toggle map layers on/off</div>
+        <div class="toggle-row"><div class="toggle-label">🚦 Traffic Congestion</div><label class="toggle"><input type="checkbox" id="tgl-traffic" onchange="toggleLayer('traffic',this.checked)"><span class="slider"></span></label></div>
+        <div class="toggle-row"><div class="toggle-label">⛔ Restriction Zones</div><label class="toggle"><input type="checkbox" id="tgl-restrict" checked onchange="toggleLayer('restrict',this.checked)"><span class="slider"></span></label></div>
+        <div class="toggle-row"><div class="toggle-label">🅿 Lorry Parking</div><label class="toggle"><input type="checkbox" id="tgl-parking" checked onchange="toggleLayer('parking',this.checked)"><span class="slider"></span></label></div>
+        <div class="toggle-row"><div class="toggle-label">🔧 Service Centers</div><label class="toggle"><input type="checkbox" id="tgl-service" onchange="toggleLayer('service',this.checked)"><span class="slider"></span></label></div>
+        <div class="toggle-row"><div class="toggle-label">🍽 Food / Dhabas</div><label class="toggle"><input type="checkbox" id="tgl-food" onchange="toggleLayer('food',this.checked)"><span class="slider"></span></label></div>
+        <div class="toggle-row"><div class="toggle-label">⚖ Weigh Bridges</div><label class="toggle"><input type="checkbox" id="tgl-weigh" onchange="toggleLayer('weigh',this.checked)"><span class="slider"></span></label></div>
+        <div class="toggle-row"><div class="toggle-label">⛽ Fuel Stations</div><label class="toggle"><input type="checkbox" id="tgl-fuel" onchange="toggleLayer('fuel',this.checked)"><span class="slider"></span></label></div>
+        <div class="toggle-row"><div class="toggle-label">☠ Dangerous Routes</div><label class="toggle"><input type="checkbox" id="tgl-danger" onchange="toggleLayer('danger',this.checked)"><span class="slider"></span></label></div>
+        <div class="toggle-row"><div class="toggle-label">💰 Toll Plazas</div><label class="toggle"><input type="checkbox" id="tgl-toll" onchange="toggleLayer('toll',this.checked)"><span class="slider"></span></label></div>
+        <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;">
+          <div class="flabel">MAP VIEW</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
+            <button class="hbtn active" id="streetBtn" onclick="setMapView('street')" style="font-size:12px;padding:8px;">🗺 Street</button>
+            <button class="hbtn outline" id="satBtn" onclick="setMapView('satellite')" style="font-size:12px;padding:8px;">🛰 Satellite</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ALERTS TAB -->
+      <div class="stab-content" id="st-alerts">
+        <div id="alertList"></div>
+      </div>
+
+      <!-- SERVICE TAB -->
+      <div class="stab-content" id="st-service">
+        <input class="finput" type="text" id="serviceSearch" placeholder="Search service/food near city..." oninput="renderService(this.value)">
+        <div id="serviceList"></div>
+      </div>
+
+      <!-- PARKING TAB -->
+      <div class="stab-content" id="st-park">
+        <input class="finput" type="text" id="parkSearch" placeholder="Search parking near city..." oninput="renderParking(this.value)">
+        <div id="parkList"></div>
+      </div>
+    </div>
+
+    <!-- MAP -->
+    <div class="map-area">
+      <div id="map"></div>
+
+      <!-- Layer quick buttons -->
+      <div class="layer-bar">
+        <div class="lbtn on" id="lb-parking" onclick="quickToggle('parking')">🅿 Parking</div>
+        <div class="lbtn on" id="lb-restrict" onclick="quickToggle('restrict')">⛔ Restricted</div>
+        <div class="lbtn" id="lb-traffic" onclick="quickToggle('traffic')">🚦 Traffic</div>
+        <div class="lbtn" id="lb-food" onclick="quickToggle('food')">🍽 Food</div>
+        <div class="lbtn" id="lb-service" onclick="quickToggle('service')">🔧 Service</div>
+        <div class="lbtn" id="lb-danger" onclick="quickToggle('danger')">☠ Danger</div>
+        <div class="lbtn" id="lb-fuel" onclick="quickToggle('fuel')">⛽ Fuel</div>
+      </div>
+
+      <!-- Map controls -->
+      <div class="mctrl">
+        <div class="mbtn" title="Zoom In" onclick="map.zoomIn()">+</div>
+        <div class="mbtn" title="Zoom Out" onclick="map.zoomOut()">−</div>
+        <div class="mbtn" title="My Location" onclick="locateMe()">📍</div>
+        <div class="mbtn" title="Satellite/Street" id="viewToggle" onclick="toggleMapView()">🛰</div>
+      </div>
+
+      <!-- SOS Button -->
+      <button class="sos-btn" onclick="openSOS()">🆘 SOS</button>
+
+      <!-- Legend -->
+      <div class="mlegend">
+        <div class="mlt">LEGEND</div>
+        <div class="mli"><div class="mld" style="background:#ef4444"></div>Time Restricted</div>
+        <div class="mli"><div class="mld" style="background:#f59e0b"></div>Congested</div>
+        <div class="mli"><div class="mld" style="background:#10b981"></div>Parking</div>
+        <div class="mli"><div class="mld" style="background:#dc2626;border:2px dashed #ff6b6b"></div>Dangerous Route</div>
+        <div class="mli"><div class="mld" style="background:#f97316"></div>Food / Dhaba</div>
+        <div class="mli"><div class="mld" style="background:#a855f7"></div>Service Center</div>
+        <div class="mli"><div class="mld" style="background:#38bdf8"></div>Planned Route</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATUS BAR -->
+  <div class="statusbar">
+    <div class="sitem"><div class="sdot blink" style="background:var(--green)"></div>Live</div>
+    <div class="sitem"><div class="sdot" style="background:var(--red)"></div>NH48 Mumbai Ban: 08:00–22:00</div>
+    <div class="sitem"><div class="sdot" style="background:var(--amber)"></div>Delhi Ring Road Congested</div>
+    <div class="sitem"><div class="sdot" style="background:var(--green)"></div>238 Parking Available</div>
+    <div class="sitem"><div class="sdot" style="background:var(--purple)"></div>Next Weigh Bridge: 42km</div>
+    <div class="sitem">📡 All India Coverage: 28 States</div>
+    <div class="sitem" id="clockStatus">🕐 Loading...</div>
+  </div>
+</div>
+
+<!-- SOS MODAL -->
+<div class="modal-bg" id="sosModal">
+  <div class="modal">
+    <h2>🆘 EMERGENCY SOS</h2>
+    <div class="modal-sub">Select emergency type — help will be dispatched immediately</div>
+    <div class="sos-sent" id="sosSent">✅ SOS Alert Sent! Help is on the way. Stay at your location.</div>
+    <div class="sos-options">
+      <div class="sos-opt" onclick="sendSOS('Accident')"><div class="oic">🚨</div><div class="olb">ACCIDENT</div><div class="osub">Emergency services</div></div>
+      <div class="sos-opt" onclick="sendSOS('Breakdown')"><div class="oic">🔧</div><div class="olb">BREAKDOWN</div><div class="osub">Roadside assistance</div></div>
+      <div class="sos-opt" onclick="sendSOS('Medical')"><div class="oic">🏥</div><div class="olb">MEDICAL</div><div class="osub">Ambulance dispatch</div></div>
+      <div class="sos-opt" onclick="sendSOS('Fire')"><div class="oic">🔥</div><div class="olb">FIRE / HAZMAT</div><div class="osub">Fire brigade</div></div>
+      <div class="sos-opt" onclick="sendSOS('Police')"><div class="oic">👮</div><div class="olb">POLICE / THEFT</div><div class="osub">Police assistance</div></div>
+      <div class="sos-opt" onclick="sendSOS('Flood')"><div class="oic">🌊</div><div class="olb">FLOOD / ROAD</div><div class="osub">Disaster response</div></div>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:12px;text-align:center;">📞 National Emergency: 112 | Highway Help: 1033 | Ambulance: 108</div>
+    <button class="close-btn" onclick="closeModal('sosModal')">CLOSE ✕</button>
+  </div>
+</div>
+
+<!-- TIME RESTRICTION MODAL -->
+<div class="modal-bg" id="timeModal">
+  <div class="modal time">
+    <h2>⏱ Time Restrictions</h2>
+    <div class="modal-sub">Heavy vehicle entry/exit hours for major Indian cities</div>
+    <div style="overflow-x:auto;">
+      <table class="rtable">
+        <thead><tr><th>City/Area</th><th>Restriction</th><th>Lorry Type</th><th style="color:var(--green)">Allowed Window</th></tr></thead>
+        <tbody id="timeTable"></tbody>
+      </table>
+    </div>
+    <button class="close-btn" style="margin-top:14px;" onclick="closeModal('timeModal')">CLOSE ✕</button>
+  </div>
+</div>
+
+<datalist id="clist">
+  <option value="Mumbai"><option value="Delhi"><option value="Chennai"><option value="Kolkata">
+  <option value="Bengaluru"><option value="Hyderabad"><option value="Pune"><option value="Ahmedabad">
+  <option value="Surat"><option value="Jaipur"><option value="Lucknow"><option value="Nagpur">
+  <option value="Indore"><option value="Bhopal"><option value="Chandigarh"><option value="Kochi">
+  <option value="Coimbatore"><option value="Vizag"><option value="Nashik"><option value="Guwahati">
+</datalist>
+
+<script>
+// ============================================================
+// DATA
+// ============================================================
+const CITIES = {
+  Mumbai:[19.076,72.877],Delhi:[28.6139,77.2090],Chennai:[13.0827,80.2707],
+  Kolkata:[22.5726,88.3639],Bengaluru:[12.9716,77.5946],Hyderabad:[17.3850,78.4867],
+  Pune:[18.5204,73.8567],Ahmedabad:[23.0225,72.5714],Surat:[21.1702,72.8311],
+  Jaipur:[26.9124,75.7873],Lucknow:[26.8467,80.9462],Nagpur:[21.1458,79.0882],
+  Indore:[22.7196,75.8577],Bhopal:[23.2599,77.4126],Chandigarh:[30.7333,76.7794],
+  Kochi:[9.9312,76.2673],Coimbatore:[11.0168,76.9558],Vizag:[17.6868,83.2185],
+  Nashik:[19.9975,73.7898],Guwahati:[26.1445,91.7362]
+};
+
+const DANGEROUS_ROUTES = [
+  {name:'Rohtang Pass — Manali', path:[[32.3,77.1],[32.5,77.2],[32.7,77.4]], reason:'Landslide-prone, fog, sharp turns'},
+  {name:'NH-58 Rishikesh-Badrinath', path:[[30.0,78.2],[30.5,79.0],[30.8,79.5]], reason:'Narrow mountain road, flash floods'},
+  {name:'NH-22 Narkanda Stretch', path:[[31.2,77.5],[31.5,77.7],[31.8,78.0]], reason:'Ice, steep gradients, no barrier'},
+  {name:'Ghat Road — Lonavala', path:[[18.75,73.40],[18.70,73.44],[18.65,73.48]], reason:'Sharp ghats, blind turns, fog'},
+  {name:'NH-44 Balaghat Stretch', path:[[21.8,80.1],[22.0,80.3],[22.2,80.5]], reason:'Wildlife crossing, no lighting'},
+  {name:'Araku Valley Road — Vizag', path:[[17.9,83.0],[18.1,83.2],[18.3,83.3]], reason:'Steep valley, heavy rain damage'},
+  {name:'Munnar Ghat — Kerala', path:[[10.0,77.0],[10.1,77.1],[10.3,77.2]], reason:'Hairpin bends, poor visibility'},
+];
+
+const SERVICE_DATA = [
+  {type:'food',icon:'🍽',name:'Punjabi Dhaba — NH44',city:'Nagpur',desc:'Full meals, roti, dal, AC rest area',dist:'0.5km',lat:21.18,lng:79.10,rating:'⭐⭐⭐⭐'},
+  {type:'food',icon:'🍽',name:'Highway King Dhaba',city:'Delhi',desc:'Paratha, lassi, 24/7 open, truck parking',dist:'1.2km',lat:28.75,lng:77.15,rating:'⭐⭐⭐⭐⭐'},
+  {type:'food',icon:'🍽',name:'Chennai Express Canteen',city:'Chennai',desc:'South Indian meals, idli, dosa, rice',dist:'0.8km',lat:13.10,lng:80.30,rating:'⭐⭐⭐'},
+  {type:'food',icon:'☕',name:'Highway Chai Stop — Pune',city:'Pune',desc:'Chai, biscuits, snacks, rest benches',dist:'0.3km',lat:18.60,lng:73.90,rating:'⭐⭐⭐⭐'},
+  {type:'food',icon:'🍽',name:'Rajasthani Dhaba — NH48',city:'Jaipur',desc:'Dal baati, kadhi, full thali ₹80',dist:'2.1km',lat:26.95,lng:75.82,rating:'⭐⭐⭐⭐⭐'},
+  {type:'repair',icon:'🔧',name:'NH44 Truck Workshop',city:'Nagpur',desc:'All vehicle repairs, 24/7, tyre change, welding',dist:'1.0km',lat:21.16,lng:79.12,rating:'⭐⭐⭐⭐'},
+  {type:'repair',icon:'🔧',name:'Mahindra Service — NH8',city:'Mumbai',desc:'Authorized service, tyre, engine, AC',dist:'3.2km',lat:19.20,lng:72.95,rating:'⭐⭐⭐⭐⭐'},
+  {type:'repair',icon:'🔩',name:'Tata Motors ASC',city:'Delhi',desc:'Genuine parts, computerized diagnostics',dist:'4.5km',lat:28.68,lng:77.22,rating:'⭐⭐⭐⭐⭐'},
+  {type:'repair',icon:'🔧',name:'Ambika Truck Repair',city:'Chennai',desc:'Engine overhaul, hydraulics, 24hrs emergency',dist:'2.0km',lat:13.05,lng:80.25,rating:'⭐⭐⭐'},
+  {type:'repair',icon:'⚙',name:'Rajesh Tyre House',city:'Pune',desc:'All tyre brands, wheel alignment, balancing',dist:'0.8km',lat:18.55,lng:73.88,rating:'⭐⭐⭐⭐'},
+  {type:'repair',icon:'🔧',name:'Kolkata Truck Service',city:'Kolkata',desc:'Multi-brand workshop, spare parts store',dist:'3.1km',lat:22.60,lng:88.35,rating:'⭐⭐⭐⭐'},
+  {type:'food',icon:'🍽',name:'Bihar Dhaba — NH31',city:'Patna',desc:'Litti chokha, sattu drinks, overnight rest',dist:'0.6km',lat:25.62,lng:85.19,rating:'⭐⭐⭐'},
+];
+
+const PARKING_DATA = [
+  {name:'JNPT Truck Terminal',city:'Mumbai',slots:450,avail:120,f:['Diesel','Workshop','Rest'],dist:'2.1km',lat:18.949,lng:72.944},
+  {name:'IMT Gurgaon Truck Park',city:'Delhi NCR',slots:800,avail:234,f:['24/7','Diesel','ATM'],dist:'4.5km',lat:28.449,lng:77.059},
+  {name:'Koyambedu Terminal',city:'Chennai',slots:350,avail:0,f:['Workshop','Canteen'],dist:'1.2km',lat:13.071,lng:80.194},
+  {name:'Yelahanka Truck Stop',city:'Bengaluru',slots:200,avail:45,f:['Diesel','Canteen'],dist:'8.3km',lat:13.100,lng:77.596},
+  {name:'MIDC Logistics Hub',city:'Pune',slots:600,avail:312,f:['24/7','Diesel','Workshop'],dist:'3.7km',lat:18.628,lng:73.912},
+  {name:'Kandla Port Bay',city:'Ahmedabad',slots:1200,avail:567,f:['24/7','Security'],dist:'12km',lat:23.022,lng:72.490},
+  {name:'Ring Road Truck Stop',city:'Nagpur',slots:150,avail:89,f:['Diesel','Rest'],dist:'0.8km',lat:21.165,lng:79.066},
+  {name:'ORR Rest Area',city:'Hyderabad',slots:400,avail:15,f:['24/7','Diesel'],dist:'5.2km',lat:17.450,lng:78.572},
+  {name:'Dankuni Terminal',city:'Kolkata',slots:900,avail:445,f:['24/7','ATM','Canteen'],dist:'6.8km',lat:22.671,lng:88.272},
+  {name:'NH44 Truck Plaza',city:'Lucknow',slots:280,avail:110,f:['Diesel','Rest'],dist:'1.5km',lat:26.88,lng:80.97},
+];
+
+const TIME_RESTRICTIONS = [
+  ['Mumbai (BMC limit)','HVs >7.5T BANNED','HCV/Trailer','10PM–6AM only'],
+  ['Delhi NCR (Ring Road)','Commercial vehicles restricted','All lorries','11PM–6AM only'],
+  ['Bengaluru (BBMP)','Goods vehicles >2T restricted','MCV/HCV/Trailer','11PM–7AM only'],
+  ['Chennai (Corporation)','Lorries BANNED daytime','HCV/Trailer','9PM–6AM only'],
+  ['Hyderabad (GHMC)','Heavy goods restricted','HCV/Trailer','11PM–7AM only'],
+  ['Pune (PMC)','Heavy vehicles restricted','HCV/Trailer','10PM–8AM only'],
+  ['Kolkata (KMC)','Lorries banned central','All lorries','9PM–7AM only'],
+  ['Ahmedabad (AMC)','Restricted peak hours','HCV/Trailer','10PM–6AM only'],
+  ['Jaipur (JMC)','Old city BANNED','All lorries','Any time banned in old city'],
+  ['Surat (SMC)','Entry restricted','HCV/Trailer','11PM–6AM only'],
+  ['Coimbatore (city)','HVs restricted','HCV/Trailer','10PM–6AM only'],
+  ['Indore (IMC)','4 zone restriction','All lorries >7.5T','9PM–6AM only'],
+  ['NH48 Expressway','Hazmat restricted','Special permit','9PM–6AM night only'],
+];
+
+const ALERTS_DATA = [
+  {type:'danger',icon:'⛔',title:'NH48 Mumbai Entry Banned',body:'Heavy vehicles not allowed 8AM–10PM. Use JNPT bypass via NH348.',loc:'Mumbai',tags:['TIME RESTRICT','08:00-22:00']},
+  {type:'warn',icon:'🚦',title:'Delhi Ring Road Congestion',body:'Heavy congestion near Ghazipur. 2–3hr delay. Alternate: NH9 flyover.',loc:'Delhi NCR',tags:['CONGESTION','DELAY:3HR']},
+  {type:'danger',icon:'⛔',title:'Bengaluru ORR Inner Zone Ban',body:'All heavy vehicles banned 7AM–11PM from ORR inner zone.',loc:'Bengaluru',tags:['TIME RESTRICT']},
+  {type:'warn',icon:'☠',title:'DANGEROUS: Lonavala Ghat',body:'Fog alert on Lonavala ghat section. 3 accidents reported today. Drive with extreme caution.',loc:'Pune Expressway',tags:['DANGEROUS','FOG']},
+  {type:'warn',icon:'☠',title:'DANGEROUS: NH-58 Landslide',body:'Active landslide risk near Devprayag. Avoid night driving. Alternate route via NH-734.',loc:'Uttarakhand, NH58',tags:['LANDSLIDE','DANGEROUS']},
+  {type:'info',icon:'⚖',title:'Weigh Bridge Active — NH44',body:'Weigh bridge at km 847. Max GVW 40T. RC, fitness, permit required.',loc:'Nagpur, NH44',tags:['WEIGH BRIDGE']},
+  {type:'ok',icon:'✅',title:'NH48 Night Window Open',body:'Pune Expressway lorries: 10PM–6AM only. Clear traffic now. Avg 65km/h.',loc:'Pune Expressway',tags:['NIGHT WINDOW','CLEAR']},
+  {type:'warn',icon:'🚧',title:'Road Widening — NH58',body:'Single lane near Roorkee bypass. 45min delay. Caution at night.',loc:'Haridwar',tags:['CONSTRUCTION']},
+  {type:'info',icon:'⛽',title:'Fuel Gap — NH44 MP',body:'No fuel for 180km between Narsinghpur–Damoh. Refuel at Jabalpur.',loc:'MP, NH44',tags:['FUEL ALERT']},
+  {type:'ok',icon:'🅿',title:'New Truck Terminal Surat',body:'SUDA terminal near Kim operational. 500 capacity, diesel, workshop.',loc:'Surat',tags:['PARKING','OPEN']},
+  {type:'warn',icon:'☠',title:'DANGEROUS: Munnar Ghat',body:'Hairpin sections with no guard rails. Heavy rain damage to road surface. Proceed with caution.',loc:'Kerala, Munnar',tags:['DANGEROUS','RAIN']},
+];
+
+const SUGGESTIONS = [
+  ...Object.keys(CITIES).map(c=>({icon:'🏙',text:c})),
+  {icon:'🛣',text:'NH44 Delhi to Kanyakumari'},
+  {icon:'🛣',text:'NH48 Delhi to Mumbai'},
+  {icon:'⛔',text:'Time Restrictions All Cities'},
+  {icon:'☠',text:'Dangerous Routes'},
+  {icon:'🍽',text:'Food Dhabas on NH44'},
+];
+
+// ============================================================
+// AUTH
+// ============================================================
+let currentUser = null;
+// Demo credentials & fake user store
+const USERS_DB = [
+  {phone:'9999999999',pass:'demo123',name:'Demo Driver',vehicle:'HCV (Heavy Commercial Vehicle)'},
+  {phone:'admin',pass:'admin',name:'Admin',vehicle:'LCV (Light Commercial Vehicle)'},
+];
+
+function switchAuth(mode) {
+  const isLogin = mode==='login';
+  document.getElementById('loginForm').style.display = isLogin?'block':'none';
+  document.getElementById('registerForm').style.display = isLogin?'none':'block';
+  document.getElementById('toggleMsg').innerHTML = isLogin
+    ? `Don't have an account? <a onclick="switchAuth('register')">Register Now</a>`
+    : `Already have an account? <a onclick="switchAuth('login')">Login</a>`;
+  document.querySelectorAll('.auth-tab').forEach((t,i)=>t.classList.toggle('active',i===(isLogin?0:1)));
+  clearBanners();
+}
+
+function clearBanners() {
+  document.getElementById('alertBanner').style.display='none';
+  document.getElementById('successBanner').style.display='none';
+}
+function showAlert(msg) {
+  const b=document.getElementById('alertBanner');
+  b.textContent=msg; b.style.display='block';
+  setTimeout(()=>b.style.display='none',4000);
+}
+function showSuccess(msg) {
+  const b=document.getElementById('successBanner');
+  b.textContent=msg; b.style.display='block';
+}
+
+function togglePass(id,el) {
+  const inp=document.getElementById(id);
+  if(inp.type==='password'){inp.type='text';el.textContent='🙈';}
+  else{inp.type='password';el.textContent='👁';}
+}
+
+function setFieldError(fgId,hasErr) {
+  const fg=document.getElementById(fgId);
+  if(!fg)return;
+  fg.classList.toggle('has-error',hasErr);
+}
+
+function doLogin() {
+  clearBanners();
+  let valid=true;
+  const phone=document.getElementById('loginPhone').value.trim();
+  const pass=document.getElementById('loginPass').value;
+  const veh=document.getElementById('loginVehicle').value;
+
+  setFieldError('fg-phone',!phone);
+  setFieldError('fg-pass',pass.length<6);
+  if(!phone||pass.length<6){showAlert('Please fill all fields correctly.');return;}
+
+  const btn=document.getElementById('loginBtn');
+  btn.disabled=true;
+  btn.innerHTML='<span class="spinner"></span>Logging in...';
+
+  setTimeout(()=>{
+    const user = USERS_DB.find(u=>(u.phone===phone||u.name.toLowerCase()===phone.toLowerCase())&&u.pass===pass);
+    if(user){
+      currentUser={...user,vehicle:veh||user.vehicle};
+      launchApp();
+    } else {
+      showAlert('❌ Invalid credentials. Try demo: 9999999999 / demo123');
+      btn.disabled=false;btn.innerHTML='LOGIN TO LORRYNAV';
+    }
+  },1200);
+}
+
+function doRegister() {
+  clearBanners();
+  const name=document.getElementById('regName').value.trim();
+  const phone=document.getElementById('regPhone').value.trim();
+  const pass=document.getElementById('regPass').value;
+  const veh=document.getElementById('regVehicle').value;
+
+  let valid=true;
+  setFieldError('fg-name',!name); if(!name)valid=false;
+  setFieldError('fg-regphone',!/^\d{10}$/.test(phone)); if(!/^\d{10}$/.test(phone))valid=false;
+  setFieldError('fg-regpass',pass.length<6); if(pass.length<6)valid=false;
+  setFieldError('fg-regveh',!veh); if(!veh)valid=false;
+
+  if(!valid){showAlert('Please fix the highlighted fields.');return;}
+  if(USERS_DB.find(u=>u.phone===phone)){showAlert('This mobile number is already registered!');return;}
+
+  const btn=document.getElementById('regBtn');
+  btn.disabled=true;btn.innerHTML='<span class="spinner"></span>Creating account...';
+  setTimeout(()=>{
+    USERS_DB.push({phone,pass,name,vehicle:veh});
+    showSuccess('✅ Account created! Logging you in...');
+    setTimeout(()=>{currentUser={phone,pass,name,vehicle:veh};launchApp();},1000);
+  },1400);
+}
+
+function demoLogin() {
+  document.getElementById('loginPhone').value='9999999999';
+  document.getElementById('loginPass').value='demo123';
+  document.getElementById('loginVehicle').value='HCV (Heavy Commercial Vehicle)';
+  currentUser={phone:'9999999999',name:'Demo Driver',vehicle:'HCV (Heavy Commercial Vehicle)'};
+  const btn=document.getElementById('loginBtn');
+  btn.disabled=true;btn.innerHTML='<span class="spinner"></span>Loading demo...';
+  setTimeout(launchApp,1000);
+}
+
+function doLogout(){
+  currentUser=null;
+  document.getElementById('mainApp').style.display='none';
+  document.getElementById('loginPage').style.display='flex';
+  document.getElementById('loginBtn').disabled=false;
+  document.getElementById('loginBtn').innerHTML='LOGIN TO LORRYNAV';
+  document.getElementById('regBtn').disabled=false;
+  document.getElementById('regBtn').innerHTML='CREATE ACCOUNT';
+}
+
+function launchApp() {
+  document.getElementById('loginPage').style.display='none';
+  const app=document.getElementById('mainApp');
+  app.style.display='flex';
+  const n=currentUser.name;
+  document.getElementById('userAvatar').textContent=n[0].toUpperCase();
+  document.getElementById('userName').textContent=n;
+  if(!mapInitialized) initMap();
+  else map.invalidateSize();
+}
+
+// ============================================================
+// MAP
+// ============================================================
+let map, mapInitialized=false;
+let streetLayer, satLayer, currentBaseLayer;
+let layers={}, layerState={traffic:false,restrict:true,parking:true,service:false,food:false,weigh:false,fuel:false,danger:false,toll:false};
+let routeLine=null;
+
+function mkIcon(emoji,size=26){
+  return L.divIcon({html:`<div style="font-size:${size}px;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.9));line-height:1">${emoji}</div>`,className:'',iconAnchor:[size/2,size/2]});
+}
+
+function popHtml(color,title,body){
+  return `<div style="font-family:'Exo 2',sans-serif;background:#101f35;color:#e2e8f0;padding:10px;border-radius:8px;min-width:200px;max-width:260px">
+    <b style="color:${color};font-size:13px">${title}</b>
+    <div style="font-size:11px;margin-top:6px;color:#94a3b8;line-height:1.5">${body}</div>
+  </div>`;
+}
+
+function initMap() {
+  mapInitialized=true;
+  map = L.map('map',{zoomControl:false,attributionControl:false}).setView([20.5937,78.9629],5);
+
+  streetLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd'});
+  satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19});
+
+  streetLayer.addTo(map);
+  currentBaseLayer='street';
+
+  // Init layer groups
+  ['traffic','restrict','parking','service','food','weigh','fuel','danger','toll'].forEach(k=>layers[k]=L.layerGroup());
+
+  // City markers
+  Object.entries(CITIES).forEach(([city,[lat,lng]])=>{
+    L.marker([lat,lng],{icon:mkIcon('🏙',18)})
+      .bindPopup(popHtml(
+        '#f59e0b',`🏙 ${city}`,
+        `Lorry restrictions active<br>Toggle layers to see details<br><b style="color:#f59e0b">Click "TIMINGS" for entry hours</b>`
+      )).addTo(map);
+  });
+
+  // Restriction zones
+  ['Mumbai','Delhi','Bengaluru','Chennai','Hyderabad','Pune','Kolkata','Jaipur','Surat'].forEach(c=>{
+    if(CITIES[c])
+      L.circle(CITIES[c],{radius:14000,color:'#ef4444',fillColor:'#ef4444',weight:2,fillOpacity:0.08,dashArray:'6,5'})
+        .bindPopup(popHtml('#ef4444',`⛔ ${c} — Restriction Zone`,`Heavy lorries restricted during daytime.<br>Check ⏱ TIMINGS button for exact windows.`))
+        .addTo(layers.restrict);
+  });
+
+  // Parking
+  PARKING_DATA.forEach(p=>{
+    const col=p.avail===0?'#ef4444':p.avail<50?'#f59e0b':'#10b981';
+    const st=p.avail===0?'FULL':p.avail<50?`${p.avail} LEFT`:`${p.avail} FREE`;
+    L.circleMarker([p.lat,p.lng],{radius:9,fillColor:col,color:'#fff',weight:2,fillOpacity:0.9})
+      .bindPopup(popHtml('#10b981',`🅿 ${p.name}`,`📍 ${p.city} • ${p.dist}<br><span style="color:${col};font-weight:700">${st} / ${p.slots} slots</span><br>🔧 ${p.f.join(' • ')}`))
+      .addTo(layers.parking);
+  });
+
+  // Congestion zones
+  [{ll:CITIES.Mumbai,n:'Mumbai',d:'4hr'},{ll:CITIES.Delhi,n:'Delhi Ring Rd',d:'3hr'},{ll:CITIES.Bengaluru,n:'Bengaluru ORR',d:'2hr'},{ll:CITIES.Chennai,n:'Chennai Port',d:'1.5hr'}]
+    .forEach(c=>L.circle(c.ll,{radius:9000,color:'#f59e0b',fillColor:'#f59e0b',weight:1,fillOpacity:0.12})
+      .bindPopup(popHtml('#f59e0b',`🚦 ${c.n} Congestion`,`Current delay: ~${c.d}<br>Consider alternate route`))
+      .addTo(layers.traffic));
+
+  // Service centers
+  SERVICE_DATA.filter(s=>s.type==='repair').forEach(s=>{
+    L.marker([s.lat,s.lng],{icon:mkIcon('🔧',22)})
+      .bindPopup(popHtml('#a855f7',`🔧 ${s.name}`,`📍 ${s.city} • ${s.dist}<br>${s.desc}<br>${s.rating}`))
+      .addTo(layers.service);
+  });
+
+  // Food
+  SERVICE_DATA.filter(s=>s.type==='food').forEach(s=>{
+    L.marker([s.lat,s.lng],{icon:mkIcon('🍽',22)})
+      .bindPopup(popHtml('#f97316',`${s.icon} ${s.name}`,`📍 ${s.city} • ${s.dist}<br>${s.desc}<br>${s.rating}`))
+      .addTo(layers.food);
+  });
+
+  // Weigh bridges
+  [[21.14,79.08],[26.85,80.93],[17.38,78.48],[28.70,77.10],[22.57,88.36],[18.52,73.85]].forEach(wb=>{
+    L.marker(wb,{icon:mkIcon('⚖',20)})
+      .bindPopup(popHtml('#f97316','⚖ Weigh Bridge','Max GVW: 40 Tonnes<br>Documents: RC, Fitness, Permit, Pollution'))
+      .addTo(layers.weigh);
+  });
+
+  // Fuel
+  [[21.14,79.08],[25.00,85.00],[22.30,73.18],[30.73,76.77],[17.68,83.21]].forEach(fp=>{
+    L.marker(fp,{icon:mkIcon('⛽',20)})
+      .bindPopup(popHtml('#22c55e','⛽ Fuel Station','24/7 Diesel & Petrol<br>Truck lane available'))
+      .addTo(layers.fuel);
+  });
+
+  // Dangerous routes — RED DASHED lines
+  DANGEROUS_ROUTES.forEach(dr=>{
+    L.polyline(dr.path,{color:'#dc2626',weight:5,dashArray:'6,4',opacity:0.9})
+      .bindPopup(popHtml('#dc2626',`☠ DANGEROUS: ${dr.name}`,`⚠️ ${dr.reason}<br><b style="color:#ef4444">Proceed with extreme caution!</b>`))
+      .addTo(layers.danger);
+    L.marker(dr.path[0],{icon:mkIcon('☠',22)})
+      .bindPopup(popHtml('#dc2626',`☠ ${dr.name}`,dr.reason))
+      .addTo(layers.danger);
+  });
+
+  // Toll plazas
+  [[19.10,72.86],[28.50,77.05],[13.05,80.15],[22.55,88.40],[18.55,73.90],[17.40,78.50]].forEach(tp=>{
+    L.marker(tp,{icon:mkIcon('💰',20)})
+      .bindPopup(popHtml('#a855f7','💰 Toll Plaza','FastTag accepted<br>Have exact change ready'))
+      .addTo(layers.toll);
+  });
+
+  // Add default layers
+  ['parking','restrict'].forEach(k=>{layers[k].addTo(map);});
+}
+
+function toggleLayer(name,state) {
+  if(state===undefined)state=!layerState[name];
+  layerState[name]=state;
+  if(state)layers[name].addTo(map);
+  else map.removeLayer(layers[name]);
+  // Sync toggle checkboxes
+  const cb=document.getElementById('tgl-'+name);
+  if(cb)cb.checked=state;
+  // Sync quick layer buttons
+  const lb=document.getElementById('lb-'+name);
+  if(lb)lb.classList.toggle('on',state);
+}
+
+function quickToggle(name){toggleLayer(name);}
+
+let isSatellite=false;
+function setMapView(mode){
+  if(mode==='satellite'&&!isSatellite){
+    map.removeLayer(streetLayer);
+    satLayer.addTo(map);
+    isSatellite=true;
+  } else if(mode==='street'&&isSatellite){
+    map.removeLayer(satLayer);
+    streetLayer.addTo(map);
+    isSatellite=false;
+  }
+  document.getElementById('streetBtn').className=`hbtn ${!isSatellite?'':'outline'}`;
+  document.getElementById('satBtn').className=`hbtn ${isSatellite?'':'outline'}`;
+  document.getElementById('viewToggle').textContent=isSatellite?'🗺':'🛰';
+}
+function toggleMapView(){setMapView(isSatellite?'street':'satellite');}
+
+function locateMe(){
+  if(navigator.geolocation){
+    navigator.geolocation.getCurrentPosition(pos=>{
+      map.setView([pos.coords.latitude,pos.coords.longitude],13);
+      L.marker([pos.coords.latitude,pos.coords.longitude],{icon:mkIcon('📍',30)})
+        .addTo(map).bindPopup(`<div style="font-family:'Exo 2',sans-serif;background:#101f35;color:#e2e8f0;padding:8px;border-radius:8px"><b style="color:#f59e0b">📍 Your Location</b></div>`).openPopup();
+    },()=>alert('Location permission denied.'));
+  }
+}
+
+// ============================================================
+// ROUTE PLANNER
+// ============================================================
+function planRoute(){
+  const from=document.getElementById('fromIn').value.trim();
+  const to=document.getElementById('toIn').value.trim();
+  if(!from||!to){alert('Please enter From and To locations!');return;}
+
+  const fc=Object.keys(CITIES).find(c=>from.toLowerCase().includes(c.toLowerCase()));
+  const tc=Object.keys(CITIES).find(c=>to.toLowerCase().includes(c.toLowerCase()));
+  const fromC=fc?CITIES[fc]:[20,77];
+  const toC=tc?CITIES[tc]:[22,80];
+
+  if(routeLine){routeLine.forEach(l=>map.removeLayer(l));routeLine=null;}
+
+  const mid=[(fromC[0]+toC[0])/2+(Math.random()-0.5)*4,(fromC[1]+toC[1])/2+(Math.random()-0.5)*4];
+  const rl=L.polyline([fromC,mid,toC],{color:'#38bdf8',weight:4,opacity:0.9}).addTo(map);
+  const sm=L.marker(fromC,{icon:mkIcon('🟢',26)}).addTo(map);
+  const em=L.marker(toC,{icon:mkIcon('🔴',26)}).addTo(map);
+  routeLine=[rl,sm,em];
+  map.fitBounds(rl.getBounds(),{padding:[50,50]});
+
+  const dist=Math.round(Math.sqrt(Math.pow((fromC[0]-toC[0])*111,2)+Math.pow((fromC[1]-toC[1])*111,2)));
+  const hrs=Math.round(dist/55);
+  const toll=Math.round(dist*1.2);
+  const dep=document.getElementById('depTime').value;
+
+  document.getElementById('routeResult').innerHTML=`
+    <div class="route-result">
+      <div class="rr-title">${fc||from} → ${tc||to}</div>
+      <div class="rstep"><span class="ri">📍</span>Start: ${fc||from}</div>
+      <div class="rstep"><span class="ri">🛣</span>Distance: ~${dist} km</div>
+      <div class="rstep"><span class="ri">⏱</span>Est. Time: ~${hrs} hrs</div>
+      <div class="rstep"><span class="ri">🕐</span>Depart: ${dep}</div>
+      <div class="rstep"><span class="ri">💰</span>Est. Toll: ₹${toll}</div>
+      <div class="rstep"><span class="ri">⚖</span>~3 weigh bridges on route</div>
+      <div class="rstep" style="color:var(--amber)"><span class="ri">⚠️</span>Check time restrictions at destination!</div>
+    </div>`;
+}
+
+// ============================================================
+// SEARCH
+// ============================================================
+const searchInput=document.getElementById('searchInput');
+const sugBox=document.getElementById('sugBox');
+
+searchInput&&searchInput.addEventListener('input',()=>{
+  const q=searchInput.value.toLowerCase();
+  if(!q){sugBox.style.display='none';return;}
+  const f=SUGGESTIONS.filter(s=>s.text.toLowerCase().includes(q)).slice(0,8);
+  if(!f.length){sugBox.style.display='none';return;}
+  sugBox.innerHTML=f.map(s=>`<div class="sug-item" onclick="pickSug('${s.text}')">${s.icon} ${s.text}</div>`).join('');
+  sugBox.style.display='block';
+});
+document.addEventListener('click',e=>{if(!e.target.closest('.search-wrap'))sugBox.style.display='none';});
+searchInput&&searchInput.addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
+
+function pickSug(t){searchInput.value=t;sugBox.style.display='none';doSearch();}
+
+function doSearch(){
+  if(!mapInitialized)return;
+  const q=searchInput.value.toLowerCase().trim();
+  const city=Object.keys(CITIES).find(c=>q.includes(c.toLowerCase()));
+  if(city){
+    map.setView(CITIES[city],12);
+    L.popup().setLatLng(CITIES[city]).setContent(popHtml('#f59e0b',`🏙 ${city}`,'Lorry restrictions active here.<br>Toggle layers to see parking, food, service.')).openOn(map);
+    stab('alerts');
+  }
+  if(q.includes('danger')){toggleLayer('danger',true);stab('alerts');}
+  if(q.includes('food')||q.includes('dhaba')){toggleLayer('food',true);stab('service');}
+  if(q.includes('park')){toggleLayer('parking',true);stab('park');}
+  if(q.includes('service')||q.includes('repair')){toggleLayer('service',true);stab('service');}
+}
+
+// ============================================================
+// SOS
+// ============================================================
+function openSOS(){document.getElementById('sosModal').classList.add('open');}
+function sendSOS(type){
+  const el=document.getElementById('sosSent');
+  el.textContent=`✅ ${type.toUpperCase()} SOS Alert Sent! Dispatching help to your location. Stay calm.`;
+  el.style.display='block';
+  const opts=document.querySelector('.sos-options');opts.style.opacity='0.4';opts.style.pointerEvents='none';
+  setTimeout(()=>{el.style.display='none';opts.style.opacity='1';opts.style.pointerEvents='auto';},5000);
+}
+function openTimeModal(){
+  const tb=document.getElementById('timeTable');
+  tb.innerHTML=TIME_RESTRICTIONS.map(([c,r,t,a])=>`<tr><td style="font-weight:600;color:#e2e8f0">${c}</td><td style="color:#ef4444">${r}</td><td style="color:#94a3b8">${t}</td><td style="color:#10b981;font-weight:700">${a}</td></tr>`).join('');
+  document.getElementById('timeModal').classList.add('open');
+}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll&&document.querySelectorAll('.modal-bg').forEach(m=>m.addEventListener('click',e=>{if(e.target===e.currentTarget)m.classList.remove('open');}));
+
+// ============================================================
+// SIDEBAR TABS
+// ============================================================
+function stab(name){
+  document.querySelectorAll('.stab').forEach((t,i)=>{
+    const n=['route','layers','alerts','service','park'];
+    t.classList.toggle('active',n[i]===name);
+  });
+  document.querySelectorAll('.stab-content').forEach(t=>t.classList.remove('active'));
+  document.getElementById('st-'+name).classList.add('active');
+}
+function selLorry(el,t){document.querySelectorAll('.ltype').forEach(l=>l.classList.remove('sel'));el.classList.add('sel');}
+
+// ============================================================
+// FILL DYNAMIC LISTS
+// ============================================================
+function fillAlerts(){
+  const el=document.getElementById('alertList');
+  if(!el)return;
+  el.innerHTML=ALERTS_DATA.map(a=>{
+    const cls={danger:'',warn:'warn',ok:'ok',info:'info'}[a.type];
+    const tgs=a.tags.map(t=>`<span class="tag ${t.includes('DANGER')||t.includes('RESTRICT')||t.includes('BANNED')?'r':t.includes('CLEAR')||t.includes('OPEN')?'g':''}">${t}</span>`).join(' ');
+    return `<div class="acard ${cls}"><div class="ah"><span>${a.icon}</span><span class="at">${a.title}</span></div><div class="ab">${a.body}</div><div class="am">📍 ${a.loc} &nbsp;${tgs}</div></div>`;
+  }).join('');
+}
+
+function renderService(filter=''){
+  const el=document.getElementById('serviceList');
+  if(!el)return;
+  const fd=SERVICE_DATA.filter(s=>!filter||s.city.toLowerCase().includes(filter.toLowerCase())||s.name.toLowerCase().includes(filter.toLowerCase()));
+  el.innerHTML=fd.map(s=>`
+    <div class="acard ${s.type==='food'?'food':'repair'}" style="cursor:pointer" onclick="map&&map.setView([${s.lat},${s.lng}],14)">
+      <div class="ah"><span>${s.icon}</span><span class="at">${s.name}</span><span class="tag ${s.type==='food'?'o':'p'}" style="margin-left:auto">${s.type.toUpperCase()}</span></div>
+      <div class="ab">${s.desc}</div>
+      <div class="am">📍 ${s.city} • ${s.dist} • ${s.rating}</div>
+    </div>`).join('');
+}
+
+function renderParking(filter=''){
+  const el=document.getElementById('parkList');
+  if(!el)return;
+  const fd=PARKING_DATA.filter(p=>!filter||p.city.toLowerCase().includes(filter.toLowerCase())||p.name.toLowerCase().includes(filter.toLowerCase()));
+  el.innerHTML=fd.map(p=>{
+    const cls=p.avail===0?'f':p.avail<50?'l':'a';
+    const st=p.avail===0?'FULL':p.avail<50?`${p.avail} LEFT`:`${p.avail} FREE`;
+    return `<div class="pcard" onclick="map&&map.setView([${p.lat},${p.lng}],14)">
+      <div class="ph"><div class="pn">🅿 ${p.name}</div><div class="ps ${cls}">${st}</div></div>
+      <div class="pi"><span>📍 ${p.city}</span><span>📏 ${p.dist}</span><span>🚛 ${p.slots} total</span></div>
+      <div style="margin-top:6px">${p.f.map(x=>`<span class="tag b">${x}</span>`).join(' ')}</div>
+    </div>`;
+  }).join('');
+}
+
+// ============================================================
+// CLOCK
+// ============================================================
+function tick(){
+  const now=new Date();
+  const t=now.toLocaleTimeString('en-IN',{hour12:false});
+  const h=now.getHours();
+  const dayTime=h>=8&&h<22;
+  const el=document.getElementById('liveClock');
+  if(el){el.textContent=`🕐 ${t} IST`;el.style.color=dayTime?'#ef4444':'#10b981';el.title=dayTime?'⚠ Restriction hours active in cities!':'✅ Night window open in most cities';}
+  const cs=document.getElementById('clockStatus');
+  if(cs)cs.textContent=`🕐 ${t} IST — ${dayTime?'⛔ Day Restrictions Active':'✅ Night Window Open'}`;
+}
+tick();setInterval(tick,1000);
+
+// ============================================================
+// LOGIN PAGE ANIMATION
+// ============================================================
+(function(){
+  const bg=document.getElementById('loginBg');
+  if(!bg)return;
+  for(let i=0;i<30;i++){
+    const p=document.createElement('div');
+    p.className='particle';
+    p.style.left=Math.random()*100+'%';
+    p.style.animationDuration=(4+Math.random()*8)+'s';
+    p.style.animationDelay=(Math.random()*6)+'s';
+    p.style.setProperty('--dx',(Math.random()-0.5)*100+'px');
+    bg.appendChild(p);
+  }
+})();
+
+// Init on load
+window.addEventListener('load',()=>{
+  fillAlerts();
+  renderService();
+  renderParking();
+});
+</script>
+</body>
+</html>
